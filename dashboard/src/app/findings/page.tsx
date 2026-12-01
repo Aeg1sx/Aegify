@@ -121,7 +121,7 @@ export default function FindingsPage() {
       rowButtons.current.get(returnToRow.current)?.focus();
       returnToRow.current = null;
     }
-    if (inspectedId && window.matchMedia("(max-width: 1279px)").matches) {
+    if (inspectedId && window.matchMedia("(max-width: 1023px)").matches) {
       const inspector = document.getElementById("finding-inspector");
       inspector?.focus({ preventScroll: true });
       inspector?.scrollIntoView({ block: "start" });
@@ -266,11 +266,14 @@ export default function FindingsPage() {
               <th scope="col" className="finding-check"><label><input aria-label="Select all visible findings" type="checkbox" disabled={loading || !findings.length} checked={findings.length > 0 && selected.size === findings.length} ref={(input) => { if (input) input.indeterminate = selected.size > 0 && selected.size < findings.length; }} onChange={() => setSelected(selected.size === findings.length ? new Set() : new Set(findings.map((f) => f.id)))} /></label></th>
               <th scope="col" className="finding-column">Severity</th><th scope="col">Finding / source</th><th scope="col" className="finding-column">Evidence</th><th scope="col" className="finding-column">Status</th>{showOwner && <th scope="col" className="finding-column">Owner</th>}<th scope="col" className="finding-details"><span className="sr-only">Details</span></th>
             </tr></thead>
-            <tbody>{loading ? <tr><td colSpan={showOwner ? 7 : 6} className="h-40 text-center text-muted-foreground"><Loader2 aria-hidden className="mx-auto mb-2 size-5 animate-spin" />Loading findings…</td></tr> : findings.length === 0 ? <tr><td colSpan={showOwner ? 7 : 6} className="h-40 text-center text-muted-foreground">{filterCount || filters.search || filters.queue ? <>No findings match this view. <button type="button" className="min-h-11 text-primary hover:underline" onClick={() => setFilters(defaults)}>Clear filters</button></> : scoped ? "No findings recorded in this scope." : "No findings recorded."}</td></tr> : findings.map((finding, index) => <tr key={finding.id} data-inspected={inspectedId === finding.id}>
-              <td className="finding-check"><label><input aria-label={"Select " + finding.ruleName + " at " + [finding.repositoryId, finding.modulePath || finding.filePath].filter(Boolean).join(" · ")} type="checkbox" checked={selected.has(finding.id)} onChange={() => toggle(finding.id)} /></label></td>
+            <tbody>{loading ? <tr><td colSpan={showOwner ? 7 : 6} className="h-40 text-center text-muted-foreground"><Loader2 aria-hidden className="mx-auto mb-2 size-5 animate-spin" />Loading findings…</td></tr> : findings.length === 0 ? <tr><td colSpan={showOwner ? 7 : 6} className="h-40 text-center text-muted-foreground">{filterCount || filters.search || filters.queue ? <>No findings match this view. <button type="button" className="min-h-11 text-primary hover:underline" onClick={() => setFilters(defaults)}>Clear filters</button></> : scoped ? "No findings recorded in this scope." : "No findings recorded."}</td></tr> : findings.map((finding, index) => <tr key={finding.id} data-inspected={inspectedId === finding.id} onClick={(event) => {
+                const target = event.target;
+                if (target instanceof Element && !target.closest("a, button, input, label, select, summary") && !window.getSelection()?.toString()) setInspectedId(finding.id);
+              }}>
+              <td className="finding-check"><label><input aria-label={"Select " + finding.ruleName + " at " + [finding.repositoryId, finding.modulePath || finding.filePath].filter(Boolean).join(" · ")} type="checkbox" checked={selected.has(finding.id)} onChange={event => { toggle(finding.id); if (event.target.checked) setInspectedId(finding.id); }} /></label></td>
               <td className="finding-column"><SeverityBadge severity={finding.severity} /></td>
               <td className="finding-summary">
-                <button type="button" aria-expanded={inspectedId === finding.id} aria-controls={inspectedId === finding.id ? "finding-inspector" : undefined} ref={(el) => { if (el) rowButtons.current.set(finding.id, el); else rowButtons.current.delete(finding.id); }} className="max-w-full break-words text-left text-sm font-semibold leading-snug hover:text-primary hover:underline" onClick={() => setInspectedId((current) => current === finding.id ? null : finding.id)} onKeyDown={(event) => {
+                <button type="button" aria-expanded={inspectedId === finding.id} aria-controls={inspectedId === finding.id ? "finding-inspector" : undefined} ref={(el) => { if (el) rowButtons.current.set(finding.id, el); else rowButtons.current.delete(finding.id); }} className="max-w-full break-words text-left text-sm font-semibold leading-snug hover:text-primary hover:underline" onClick={() => setInspectedId(finding.id)} onKeyDown={(event) => {
                 if (event.key === "Escape") { closeInspector(); return; }
                 if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
                 event.preventDefault(); const next = findings[index + (event.key === "ArrowDown" ? 1 : -1)];
