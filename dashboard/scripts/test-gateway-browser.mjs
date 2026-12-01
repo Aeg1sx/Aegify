@@ -16,6 +16,25 @@ await runAccessIntegration({ async verifyBrowser({ origin, cookies, projectId, g
     const context = await browser.createBrowserContext();
     await context.setCookie({ name: "authjs.session-token", value: cookies.alice, domain: "127.0.0.1", path: "/", httpOnly: true });
     const page = await context.newPage();
+    await page.goto(origin + "/service-map?scanId=" + gatewayScanId);
+    const graph = await page.waitForSelector('svg[aria-label="Confirmed gateway to repository connections"]');
+    const upstream = await graph.waitForSelector('[role="button"][aria-label="Inspect catalog-service"]');
+    await upstream.evaluate(node => node.focus());
+    assert.ok(await upstream.evaluate(node => node === node.ownerDocument.activeElement));
+    await page.keyboard.press("Enter");
+    const inspector = '[aria-label="Selection details"]';
+    assert.equal(await page.$eval(inspector + " h2", (element) => element.textContent), "catalog-service");
+    assert.ok(await page.$(inspector + ' a[href*="repositoryId=catalog-service"]'));
+    const unknown = await page.waitForSelector('section footer button[aria-pressed]');
+    await unknown.click();
+    assert.equal(await page.$eval(inspector + " h2", (element) => element.textContent), "Unassigned routes");
+    assert.equal(await page.$(inspector + ' a[href*="repositoryId="]'), null);
+    await page.setViewport({width:390,height:844});
+    await page.click('div[aria-label="Upstream repositories"] button');
+    assert.equal(await page.$eval(inspector + " h2", (element) => element.textContent), "catalog-service");
+    assert.ok(await page.$eval("#workspace", element => element.scrollWidth <= element.clientWidth));
+    await page.setViewport({width:1280,height:900});
+
     const scans = await db.scan.findMany({ where: { projectId }, select: { id: true },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const index = scans.findIndex(({ id }) => id === gatewayScanId);
@@ -24,6 +43,37 @@ await runAccessIntegration({ async verifyBrowser({ origin, cookies, projectId, g
     const link = await page.waitForSelector('a[href="/scans/' + gatewayScanId + '#gateway-inventory"]');
     assert.match(await link.evaluate((element) => element.textContent), /1 resolved.*1 unresolved/);
     await link.click();
+    const map = await page.waitForSelector("#service-map");
+    const selectedEvidence = "#service-map-evidence";
+    const mapRows = () => map.$$('ol[aria-label="Routes in this configuration"] > li');
+    const [catalog, pool] = await mapRows();
+    const resolvedLink = await catalog.$("a");
+    const url = new URL(await resolvedLink.evaluate((node) => node.href));
+    assert.equal(url.searchParams.get("scanId"), gatewayScanId);
+    assert.equal(url.searchParams.get("repositoryId"), "catalog-service");
+    assert.equal(await pool.$("a"), null);
+    const selectPool = await pool.$("button");
+    await selectPool.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((selector) => globalThis.document.querySelector(selector).innerText.includes("deploy/kong.yml:9"), {}, selectedEvidence);
+    assert.match(await page.$eval(selectedEvidence, (node) => node.innerText), /Kong Upstream pool membership needs review/);
+    const mapFile = await map.$("#service-map-file");
+    await mapFile.select("1");
+    await page.waitForFunction((selector) => globalThis.document.querySelector(selector).innerText.includes("orders-0"), {}, selectedEvidence);
+    const initialRows = await mapRows();
+    assert.equal(initialRows.length, 4);
+    for (const row of initialRows) assert.equal(await row.$("a"), null);
+    await page.locator('button[aria-label="Next routes"]').click();
+    await page.waitForFunction((selector) => globalThis.document.querySelector(selector).innerText.includes("orders-4"), {}, selectedEvidence);
+    await page.locator(selectedEvidence + " summary").click();
+    const owner = await page.waitForSelector(selectedEvidence + ' a[aria-label="View findings for orders-east in this scan"]');
+    assert.equal(new URL(await owner.evaluate((node) => node.href)).searchParams.get("repositoryId"), "orders-east");
+    for (const width of [1280, 768, 390, 320]) {
+      await page.setViewport({ width, height: 900 });
+      assert.ok(await map.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+    }
+    await page.setViewport({ width: 1280, height: 900 });
+    await mapFile.select("0");
     const panel = await page.waitForSelector("#gateway-inventory");
     const text = await panel.evaluate((element) => element.innerText);
     assert.match(text, /edge · deploy\/kong.yml/);

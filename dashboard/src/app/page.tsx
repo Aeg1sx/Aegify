@@ -2,13 +2,15 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCheck, ChevronDown, CircleAlert, FileCode2, FileUp, GitBranch, Inbox } from "lucide-react";
+import { ArrowUpRight, CheckCheck, ChevronDown, CircleAlert, FileCode2, FileUp, GitBranch, Inbox, Waypoints } from "lucide-react";
 import { SeverityBadge } from "@/components/severity-badge";
-import { SeverityChart } from "@/components/severity-chart";
+import { RiskDistribution, ScanHistoryPlot, type ChartScan } from "@/components/overview-charts";
 import { EVIDENCE_LABELS } from "@/lib/code-evidence";
 import { ACTIVE_STATUSES } from "@/lib/finding-view";
 
 interface Stats {
+  projects: Array<{id: string; name: string}>;
+  dailyScans: Array<{day: string; count: number}>;
   totalScans: number;
   totalFindings: number;
   severities: Record<string, number>;
@@ -17,7 +19,7 @@ interface Stats {
   regressions: number;
   overdue: number;
   priorityQueue: Array<{ id: string; ruleId: string; scan: { repository: string; branch: string }; ruleName: string; severity: string; filePath: string; lineStart: number; evidenceState: string; owner: string }>;
-  recentScans: Array<{ id: string; repository: string; project: { name: string } | null; branch: string; status: string; filesScanned: number; createdAt: string; findingsCount: number }>;
+  recentScans: Array<ChartScan & { branch: string; gatewayInventory?: {resolved: number; ambiguous: number; unresolved: number} | null }>;
   topRules: Array<{ ruleId: string; ruleName: string; severity: string; count: number }>;
 }
 
@@ -112,12 +114,13 @@ function PriorityQueue({ findings }: { findings: Stats["priorityQueue"] }) {
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState(false);
+  const [projectId, setProjectId] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/stats", { signal: controller.signal });
+        const response = await fetch("/api/stats" + (projectId ? "?projectId=" + encodeURIComponent(projectId) : ""), { signal: controller.signal });
         if (!response.ok) throw new Error();
         const data: Stats = await response.json();
         if (!controller.signal.aborted) setStats(data);
@@ -127,14 +130,14 @@ export default function DashboardPage() {
     }
     void load();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, projectId]);
 
   if (error) return <section role="alert" className="workbench-panel space-y-3 p-6">
     <h1 className="text-xl font-semibold">Security overview unavailable</h1>
     <button className="min-h-11 text-sm font-semibold text-primary" onClick={() => { setError(false); setAttempt(attempt + 1); }}>Retry</button>
   </section>;
   if (!stats) return <div role="status" className="space-y-6"><h1 className="text-3xl font-semibold tracking-tight">Security overview</h1><p className="text-sm text-muted-foreground">Loading scan records…</p></div>;
-  if (stats.totalScans === 0) return <div className="space-y-7">
+  if (stats.totalScans === 0 && !projectId) return <div className="space-y-7">
     <h1 className="text-3xl font-semibold tracking-tight">Security overview</h1>
     <section className="workbench-panel max-w-3xl p-6 sm:p-9">
       <Inbox aria-hidden className="mb-5 size-7 text-primary" />
@@ -144,72 +147,67 @@ export default function DashboardPage() {
     </section>
   </div>;
 
+  const findingsLink = (href: string) => projectId ? href + "&projectId=" + encodeURIComponent(projectId) : href;
+  const scansLink = projectId ? "/projects/" + encodeURIComponent(projectId) : "/scans";
   const latest = stats.recentScans[0];
   const incomplete = stats.recentScans.filter((scan) => scan.status === "partial" || scan.status === "failed");
   const unresolved = ACTIVE_STATUSES.reduce((sum, status) => sum + (stats.statuses[status] || 0), 0);
   const metrics = [
-    { label: "Unresolved", count: unresolved, href: "/findings?queue=active" },
-    { label: "Reopened", count: stats.regressions, href: "/findings?queue=regressed" },
-    { label: "Past due", count: stats.overdue, href: "/findings?queue=overdue" },
-    { label: "Recorded scans", count: stats.totalScans, href: "/scans" },
+    { label: "Unresolved", count: unresolved, href: findingsLink("/findings?queue=active") },
+    { label: "Reopened", count: stats.regressions, href: findingsLink("/findings?queue=regressed") },
+    { label: "Past due", count: stats.overdue, href: findingsLink("/findings?queue=overdue") },
+    { label: "Recorded scans", count: stats.totalScans, href: scansLink },
   ];
-  return <div className="overview space-y-5 pb-4 sm:space-y-7">
-    <header className="workspace-masthead flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-      <div className="min-w-0">
-        <h1 className="workbench-title">Security overview</h1>
-        {latest && <p className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-          Latest scan <Link className="min-w-0 break-all font-medium text-foreground underline decoration-input underline-offset-4 hover:text-primary" href={"/scans/" + latest.id}>{scanLabel(latest)}</Link>
-          <time dateTime={latest.createdAt}>{timestamp.format(new Date(latest.createdAt))}</time>
-        </p>}
-      </div><ImportLink />
+  const mappedScan = stats.recentScans.find(scan => scan.gatewayInventory &&
+    scan.gatewayInventory.resolved + scan.gatewayInventory.ambiguous + scan.gatewayInventory.unresolved > 0);
+  return <div className="overview console-overview">
+    <header className="overview-head">
+      <div><h1 className="workbench-title">Security overview</h1>
+        {latest && <p>Latest scan <Link href={"/scans/" + latest.id}>{scanLabel(latest)}</Link>
+          <time dateTime={latest.createdAt}>{timestamp.format(new Date(latest.createdAt))}</time></p>}</div>
+      <div className="overview-actions">
+        <label className="overview-scope"><span className="sr-only">Project scope</span><select value={projectId} onChange={event => {setStats(null);setProjectId(event.target.value);}}>
+          <option value="">All projects</option>{stats.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select></label>
+        {mappedScan && <Link className="map-shortcut" href={"/service-map?scanId=" + encodeURIComponent(mappedScan.id)}><Waypoints aria-hidden size={16}/> Service map</Link>}
+        <ImportLink />
+      </div>
     </header>
-
-    <div className="grid items-start gap-x-9 gap-y-6 xl:grid-cols-[minmax(0,1.85fr)_minmax(15rem,1fr)]">
-      <Section title="High-risk review queue" action={<ViewLink href="/findings?queue=priority">View queue</ViewLink>}>
+    <dl className="overview-totals signal-totals" aria-label="Workspace totals">
+      {metrics.map(({ label, count, href }) => <div key={label}><dt>{label}</dt>
+        <dd><Link aria-label={label + ", " + count.toLocaleString()} href={href}>{count.toLocaleString()}</Link></dd></div>)}
+    </dl>
+    <div className="overview-analytics">
+      <ScanHistoryPlot scans={stats.recentScans} daily={stats.dailyScans} />
+      <RiskDistribution severities={stats.severities} projectId={projectId} />
+    </div>
+    <div className="review-ledger">
+      <Section title="High-risk review queue" action={<ViewLink href={findingsLink("/findings?queue=priority")}>View queue</ViewLink>}>
         <PriorityQueue findings={stats.priorityQueue} />
       </Section>
-
-      <Section title="Workspace totals">
-        <dl className="overview-totals">
-          {metrics.map(({ label, count, href }) => <div key={label}>
-            <dt>{label}</dt>
-            <dd><Link aria-label={label + ", " + count.toLocaleString()} href={href}>{count.toLocaleString()}</Link></dd>
-          </div>)}
-        </dl>
-        {incomplete.length > 0 && <section aria-label="Incomplete scan coverage" className="mt-5 border-l-2 border-[var(--severity-medium)] pl-3">
-          <h3 className="text-sm font-semibold">Incomplete coverage</h3>
-          <p className="my-1 text-xs leading-5 text-muted-foreground">{incomplete.length} of the last {stats.recentScans.length} scans {incomplete.length === 1 ? "was" : "were"} partial or failed.</p>
-          <ul>{incomplete.slice(0, 2).map((scan) => <li key={scan.id}>
-            <Link href={"/scans/" + scan.id} className="flex min-h-11 items-center justify-between gap-2 text-sm hover:text-primary">
-              <span className="min-w-0 truncate">{scanLabel(scan)} <span className="font-mono text-xs text-muted-foreground">#{scan.id.slice(-6)}</span></span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs capitalize">{scan.status}<ArrowUpRight aria-hidden className="size-3.5" /></span>
-            </Link>
-          </li>)}</ul>
-        </section>}
-      </Section>
     </div>
-
-    <div className="grid items-start gap-x-9 gap-y-6 xl:grid-cols-[minmax(0,1.85fr)_minmax(15rem,1fr)]">
-      <Section title="Scan activity" action={<ViewLink href="/scans">Scan history</ViewLink>}>
+    <div className="scan-ledger">
+      <Section title="Recent scans" action={<ViewLink href={scansLink}>Scan history</ViewLink>}>
+        {incomplete.length > 0 && <aside aria-label="Incomplete scan coverage" className="coverage-note">
+          <CircleAlert size={15} aria-hidden /><span>{incomplete.length} of the last {stats.recentScans.length} scans had incomplete coverage.</span>
+          <Link href={"/scans/" + incomplete[0].id}>Inspect latest</Link>
+        </aside>}
         <div className="overflow-x-auto"><table className="data-table overview-scans table-fixed"><caption className="sr-only">Recent scan snapshots</caption>
-          <thead><tr><th className="w-[45%]">Repository</th><th>Status</th><th className="overview-wide-column text-right">Files</th><th className="text-right">Findings</th><th className="overview-wide-column">Recorded</th></tr></thead>
-          <tbody>{stats.recentScans.slice(0, 6).map((scan) => <ScanActivityRow key={scan.id} scan={scan} />)}</tbody>
+          <thead><tr><th className="w-[42%]">Repository</th><th>Status</th><th className="overview-wide-column text-right">Files</th><th className="text-right">Findings</th><th className="overview-wide-column">Recorded</th></tr></thead>
+          <tbody>{stats.recentScans.slice(0, 6).map(scan => <ScanActivityRow key={scan.id} scan={scan} />)}</tbody>
         </table></div>
       </Section>
-
-      <Section title="Severity distribution"><SeverityChart severities={stats.severities} /></Section>
     </div>
-
-    <div className="grid gap-9 lg:grid-cols-2">
+    <details className="overview-index"><summary>Evidence and detection rules</summary><div className="grid gap-9 py-3 lg:grid-cols-2">
       <Section title="Evidence coverage">{Object.entries(EVIDENCE_LABELS).map(([key, label]) =>
-        <Link key={key} href={"/findings?evidenceState=" + key} className="flex min-h-11 items-center justify-between gap-4 border-b py-2 text-sm last:border-0 hover:bg-accent">
+        <Link key={key} href={findingsLink("/findings?evidenceState=" + key)} className="flex min-h-11 items-center justify-between gap-4 border-b py-2 text-sm last:border-0 hover:bg-accent">
           {label}<span className="font-mono tabular-nums">{(stats.evidence[key] || 0).toLocaleString()}</span>
         </Link>)}</Section>
       <Section title="Most frequent rules">{stats.topRules.length ? stats.topRules.slice(0, 5).map((rule) =>
-        <Link key={[rule.ruleId, rule.ruleName, rule.severity].join("/")} href={"/findings?ruleId=" + encodeURIComponent(rule.ruleId)} className="flex min-h-11 items-center justify-between gap-3 border-b py-2 text-sm last:border-0 hover:bg-accent">
+        <Link key={[rule.ruleId, rule.ruleName, rule.severity].join("/")} href={findingsLink("/findings?ruleId=" + encodeURIComponent(rule.ruleId))} className="flex min-h-11 items-center justify-between gap-3 border-b py-2 text-sm last:border-0 hover:bg-accent">
           <span className="min-w-0 break-words">{rule.ruleName} <span className="font-mono text-xs text-muted-foreground">{rule.ruleId}</span></span>
           <span className="font-mono tabular-nums">{rule.count.toLocaleString()}</span>
         </Link>) : <p className="p-5 text-sm text-muted-foreground">No rule occurrences recorded.</p>}</Section>
-    </div>
+    </div></details>
   </div>;
 }

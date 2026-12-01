@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Menu,
+  Waypoints,
+  ChevronDown,
   LayoutDashboard,
   ScanSearch,
   AlertTriangle,
@@ -12,6 +14,7 @@ import {
   Settings,
   FolderKanban,
   Globe,
+  SlidersHorizontal,
   ClipboardList,
   Moon,
   Sun,
@@ -25,35 +28,24 @@ import { UserMenu } from "@/components/user-menu";
 import { WorkspaceBrand } from "@/components/workspace-brand";
 
 const navSections = [
-  {
-    label: "Workspace",
-    items: [
-      { href: "/", label: "Overview", icon: LayoutDashboard },
-      { href: "/scans", label: "Scans", icon: ScanSearch },
-      { href: "/findings", label: "Findings", icon: AlertTriangle },
-    ],
-  },
-  {
-    label: "Analysis",
-    items: [
-      { href: "/projects", label: "Projects", icon: FolderKanban },
-      { href: "/endpoints", label: "Endpoints", icon: Globe },
-      { href: "/api-specs", label: "API specifications", icon: BookOpen },
-      { href: "/agents", label: "AI agents", icon: Workflow },
-      { href: "/llm-scan", label: "AI reviews", icon: ClipboardList },
-    ],
-  },
-  {
-    label: "Tools",
-    items: [
-      { href: "/rules", label: "Rules", icon: BookOpen },
-      { href: "/upload", label: "Import scan", icon: Upload },
-    ],
-  },
-  {
-    label: "System",
-    items: [{ href: "/settings", label: "Settings", icon: Settings }],
-  },
+  { label: "Workspace", items: [
+    { href: "/", label: "Overview", icon: LayoutDashboard },
+    { href: "/service-map", label: "Service map", icon: Waypoints },
+    { href: "/findings", label: "Findings", icon: AlertTriangle },
+    { href: "/scans", label: "Scans", icon: ScanSearch },
+  ] },
+  { label: "Investigation", items: [
+    { href: "/projects", label: "Projects", icon: FolderKanban },
+    { href: "/endpoints", label: "Endpoints", icon: Globe },
+    { href: "/api-specs", label: "API specifications", icon: BookOpen },
+    { href: "/llm-scan", label: "AI reviews", icon: ClipboardList },
+    { href: "/agents", label: "AI agents", icon: Workflow },
+  ] },
+  { label: "Configuration", items: [
+    { href: "/rules", label: "Rules", icon: SlidersHorizontal },
+    { href: "/upload", label: "Import scan", icon: Upload },
+    { href: "/settings", label: "Settings", icon: Settings },
+  ] },
 ];
 
 interface ActiveJob {
@@ -153,26 +145,27 @@ function Navigation({ pathname, workspaceAdmin, onNavigate }: {
   pathname: string; workspaceAdmin: boolean; onNavigate?: () => void;
 }) {
   return <>
-    <div className="px-5 pb-3 pt-4"><WorkspaceBrand onNavigate={onNavigate} /></div>
+    <div className="rail-brand"><WorkspaceBrand onNavigate={onNavigate} /></div>
     <nav aria-label="Workspace" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-5 pt-3">
       {navSections.map((section) => {
         const items = section.items.filter((item) => workspaceAdmin || !["/settings", "/rules"].includes(item.href));
         if (!items.length) return null;
-        return <div key={section.label}>
-          <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{section.label}</p>
-          <ul>{items.map((item) => {
+        const links = <ul>{items.map((item) => {
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
             return <li key={item.href}><Link href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
               className={cn("workspace-nav-link flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm transition-colors md:min-h-9",
                 active ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60")}>
               <item.icon aria-hidden className="size-4 shrink-0" /><span>{item.label}</span>
             </Link></li>;
-          })}</ul>
-        </div>;
+          })}</ul>;
+        if (section.label === "Configuration") return <details key={section.label} className="rail-disclosure"
+          open={items.some(item => pathname === item.href) || undefined}>
+          <summary>Configuration <ChevronDown size={14} aria-hidden /></summary>{links}</details>;
+        return <div key={section.label}><p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{section.label}</p>{links}</div>;
       })}
     </nav>
     <LlmJobIndicator />
-    <div className="shrink-0 border-t border-sidebar-border p-3"><UserMenu /><ThemeToggle /><p className="px-3 pt-1 font-mono text-xs text-muted-foreground">v0.3.0-beta.1</p></div>
+    <div className="shrink-0 border-t border-sidebar-border p-3"><UserMenu /><ThemeToggle /></div>
   </>;
 }
 
@@ -206,7 +199,7 @@ export function Sidebar() {
   }, [authPage, pathname]);
   if (authPage) return null;
   if (mobile) return <MobileNavigation key={pathname} pathname={pathname} workspaceAdmin={workspaceAdmin} />;
-  return <aside className="workspace-rail app-sidebar hidden w-48 shrink-0 flex-col border-r border-sidebar-border md:flex xl:w-52">
+  return <aside className="workspace-rail app-sidebar hidden w-48 shrink-0 flex-col border-r border-sidebar-border md:flex xl:w-56">
     <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} />
   </aside>;
 }

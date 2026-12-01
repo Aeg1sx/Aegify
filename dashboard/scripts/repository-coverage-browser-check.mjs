@@ -29,10 +29,16 @@ export async function checkRepositoryCoverage(page, db, origin, call, projectId)
     await page.goto(origin + "/scans/" + legacy.id);
     await page.waitForSelector("#scan-findings");
     assert.equal(await page.$(region), null);
+    assert.equal(await page.$("#service-map"), null);
     for (const width of [1280, 390, 320]) {
       await page.setViewport({ width, height: width > 500 ? 960 : 844 });
       await page.goto(origin + "/scans/" + scan.id);
       await page.waitForSelector(region + " tbody th");
+      const map = await page.waitForSelector("#service-map");
+      assert.match(await map.evaluate((node) => node.innerText), /without gateway declarations/);
+      assert.equal(await map.$('ol[aria-label="Routes in this configuration"]'), null);
+      assert.equal(await map.$$eval('ul[aria-label="Repositories in scan coverage"] a[href^="/findings?"]', (links) => links.length), 6);
+      assert.ok(await map.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
       assert.deepEqual(await page.$$eval(region + " thead th", (cells) => cells.map((c) => c.innerText)),
         ["Repository", "Analyzed files", "Discovery errors"]);
       assert.equal(await page.$$eval(region + " tbody tr", (items) => items.length), 10);

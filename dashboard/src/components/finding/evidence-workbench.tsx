@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpRight, ChevronRight, FileCode2, FileText, GitBranch, X } from "lucide-react";
+import { FlowPath } from "@/components/finding/flow-path";
 import { CodeHighlight } from "@/components/code-highlight";
 import { ConfigurationEvidence } from "@/components/finding/configuration-evidence";
 import { Markdown } from "@/components/markdown";
@@ -26,12 +27,14 @@ export function EvidenceWorkbench({ finding, onClose, detailQuery = "" }: { find
   const views: View[] = !configuration && (flow.steps.length || flow.warning) ? ["source", "flow", "remediation"] : ["source", "remediation"];
   const [selectedLine, setSelectedLine] = useState<number>();
   const tabsId = useId();
+  const [selectedStep, setSelectedStep] = useState(0);
   const flowList = useRef<HTMLOListElement>(null);
   const sourceIndex = flow.steps.findIndex(step => step.message.startsWith("source: "));
   const sinkIndex = flow.steps.findLastIndex(step => step.message.startsWith("sink: "));
   function focusStep(index: number) {
     const row = flowList.current?.children.item(index);
     if (!(row instanceof HTMLElement)) return;
+    setSelectedStep(index);
     row.focus({ preventScroll: true });
     row.scrollIntoView({ block: "nearest" });
   }
@@ -90,6 +93,8 @@ export function EvidenceWorkbench({ finding, onClose, detailQuery = "" }: { find
         </div>
         {flow.warning && <p role="alert" className="text-sm text-amber-600">{flow.warning}</p>}
         {!flow.steps.length && <p className="py-4 text-sm text-muted-foreground">No structured flow evidence in this artifact.</p>}
+        <FlowPath steps={flow.steps} selected={Math.min(selectedStep, flow.steps.length - 1)} rowPrefix={tabsId + "-step-"}
+          onSelect={setSelectedStep} onInspect={focusStep} />
         <ol ref={flowList} className="evidence-flow" aria-label="Recorded flow steps">{flow.steps.map((step, index) => {
           const available = start !== null && end !== null && step.file === finding.filePath && step.line >= start && step.line <= end;
           const { label, value } = describeFlowMessage(step.message);
@@ -99,7 +104,7 @@ export function EvidenceWorkbench({ finding, onClose, detailQuery = "" }: { find
             {label && <strong>{label}</strong>}
             {value && (label ? <code>{value}</code> : <span>{value}</span>)}
           </span>;
-          return <li key={index} tabIndex={-1} data-endpoint={label === "Source" || label === "Sink" ? label.toLowerCase() : undefined}>
+          return <li key={index} id={tabsId + "-step-" + index} tabIndex={-1} aria-current={selectedStep === index ? "step" : undefined} data-endpoint={label === "Source" || label === "Sink" ? label.toLowerCase() : undefined}>
             {fileStart && <p className="flow-file"><FileCode2 aria-hidden className="size-4 shrink-0" />
               <span className="font-medium">{step.file.slice(separator + 1) || "Unknown file"}</span>
               {separator >= 0 && <span className="flow-directory">{step.file.slice(0, separator + 1)}</span>}

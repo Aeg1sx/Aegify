@@ -208,6 +208,15 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const nextDirectory = await call("/api/repos?provider=github&start=6");
     assert.deepEqual(nextDirectory.repos, []);
     assert.deepEqual(nextDirectory.next, {});
+    const privateStats = await call("/api/stats?projectId=" + b.id);
+    assert.equal(privateStats.totalScans, 0);
+    assert.equal(privateStats.totalFindings, 0);
+    assert.ok(!privateStats.projects.some(project => project.id === b.id));
+    assert.equal(privateStats.dailyScans.length, 7);
+    assert.ok(privateStats.dailyScans.every(day => day.count === 0));
+    const ownStats = await call("/api/stats?projectId=" + a.id);
+    assert.ok(ownStats.totalScans >= 1 && ownStats.dailyScans.some(day => day.count > 0));
+    assert.ok(ownStats.projects.some(project => project.id === a.id));
     for (const path of [`/api/findings?projectId=${b.id}&language=Python&search=BRAVO`, `/api/scans?projectId=${b.id}`, `/api/endpoints?projectId=${b.id}`]) assert.equal((await call(path)).total, 0);
     for (const path of [`/api/projects/${b.id}`, `/api/scans/${sb.id}`, `/api/scans/${sb.id}/progress`, `/api/findings/${fb.id}`, `/api/findings/${fb.id}/graph`, `/api/findings/${fb.id}/report`, `/api/graph/${sb.id}`, `/api/endpoints/${eb.id}`, `/api/endpoints/import-openapi?scanId=${sb.id}`, `/api/agent-runs/${rb.id}`, `/api/llm-jobs/${jb.id}`, `/api/llm-jobs/${jb.id}/reviews`, `/api/llm-jobs/${jb.id}/reviews/${savedHistory.reviews[0].id}`, `/api/llm-scan/${sb.id}`, `/api/projects/${b.id}/members`, `/api/projects/${b.id}/tokens`, `/api/projects/${b.id}/audit`]) await call(path, { status: 404 });
     const viewerFinding = await call(`/api/findings/${fa.id}`, { user: "bob" });

@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowUpRight, CircleAlert, GitBranch, GitCommitHorizontal, S
 import { SeverityBadge } from "@/components/severity-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { SeverityChart } from "@/components/severity-chart";
+import { ScanServiceMap } from "@/components/scan-service-map";
 import { ScanJobPanel } from "@/components/scan-job-panel";
 import { RepositoryCoveragePanel, type RepositoryCoverage } from "@/components/repository-coverage-panel";
 import { GatewayInventoryPanel } from "@/components/gateway-inventory-panel";
@@ -113,6 +114,12 @@ function ScanRecord({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, attempt]);
 
+  useEffect(() => {
+    if (!scan || !window.location.hash) return;
+    const target = document.getElementById(window.location.hash.slice(1));
+    target?.scrollIntoView({ block: "start" });
+  }, [scan]);
+
   if (!scan)
     return (
       <div className="space-y-5">
@@ -166,10 +173,10 @@ function ScanRecord({ id }: { id: string }) {
 
   return (
     <div className="min-w-0 space-y-6 pb-6">
-      <header className="space-y-2">
-        <BackLink />
+      <header className="space-y-3">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground"><BackLink /><span aria-hidden>/</span><span>Scan record</span></div>
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-          <h1 className="workbench-title min-w-0 break-words [overflow-wrap:anywhere]">
+          <h1 className="min-w-0 break-words text-3xl leading-tight font-semibold tracking-[-.045em] [overflow-wrap:anywhere] sm:text-4xl">
             {scan.repository || "Scan record"}
           </h1>
           {scan.hasCallGraph && (
@@ -223,18 +230,24 @@ function ScanRecord({ id }: { id: string }) {
       </header>
 
       {!active && (
-        <dl className="grid grid-cols-2 gap-y-3 border-y py-3 text-sm sm:flex sm:gap-x-10">
-          <div>
+        <dl className="grid min-w-0 grid-cols-2 gap-0 overflow-hidden rounded-xl border bg-card text-sm sm:grid-cols-4">
+          <div className="border-r border-b px-4 py-3 sm:border-b-0 sm:px-5">
+            <dt className="text-xs text-muted-foreground">Findings</dt>
+            <dd className="mt-1 text-2xl leading-tight font-semibold tracking-tight tabular-nums">
+              <a className="rounded-sm hover:text-primary hover:underline focus-visible:outline-2" href="#scan-findings">{scan.findings.length.toLocaleString()}</a>
+            </dd>
+          </div>
+          <div className="border-b px-4 py-3 sm:border-r sm:border-b-0 sm:px-5">
             <dt className="text-xs text-muted-foreground">Files scanned</dt>
-            <dd className="mt-1 font-mono tabular-nums">{scan.filesScanned.toLocaleString()}</dd>
+            <dd className="mt-1 text-2xl leading-tight font-semibold tracking-tight tabular-nums">{scan.filesScanned.toLocaleString()}</dd>
           </div>
-          <div>
+          <div className="border-r px-4 py-3 sm:px-5">
             <dt className="text-xs text-muted-foreground">Duration</dt>
-            <dd className="mt-1 font-mono tabular-nums">{scan.duration.toFixed(1)} s</dd>
+            <dd className="mt-1 text-2xl leading-tight font-semibold tracking-tight tabular-nums">{scan.duration.toFixed(1)} <span className="text-sm font-normal text-muted-foreground">s</span></dd>
           </div>
-          <div className="col-span-2">
+          <div className="px-4 py-3 sm:px-5">
             <dt className="text-xs text-muted-foreground">Recorded</dt>
-            <dd className="mt-1">
+            <dd className="mt-1 text-sm font-medium">
               <time dateTime={scan.createdAt}>{date.format(new Date(scan.createdAt))}</time>
             </dd>
           </div>
@@ -273,10 +286,7 @@ function ScanRecord({ id }: { id: string }) {
         </p>
       )}
       {scan.hasSourceJob && <ScanJobPanel scanId={id} onFinished={refresh} />}
-      {scan.repositoryCoverage && scan.repositoryCoverage.length > 0 && (
-        <RepositoryCoveragePanel scanId={id} rows={scan.repositoryCoverage} />
-      )}
-      {scan.gatewayInventory && <GatewayInventoryPanel key={id} scanId={id} review={scan.gatewayInventory} />}
+      <ScanServiceMap key={scan.gatewayInventory?.digest ?? "coverage"} scanId={id} review={scan.gatewayInventory} coverage={scan.repositoryCoverage ?? []} />
 
       {awaitingFindings ? (
         <section aria-labelledby="scan-findings" className="border-t pt-4">
@@ -437,6 +447,11 @@ function ScanRecord({ id }: { id: string }) {
           </aside>
         </div>
       )}
+
+      {scan.repositoryCoverage && scan.repositoryCoverage.length > 0 && (
+        <RepositoryCoveragePanel scanId={id} rows={scan.repositoryCoverage} />
+      )}
+      {scan.gatewayInventory && <GatewayInventoryPanel key={id} scanId={id} review={scan.gatewayInventory} />}
     </div>
   );
 }

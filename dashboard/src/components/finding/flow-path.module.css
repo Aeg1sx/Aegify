@@ -1,0 +1,39 @@
+.path {
+  min-width: 0; padding: .75rem; border: 1px solid var(--border); border-radius: .65rem;
+  container-type: inline-size;
+  background: color-mix(in srgb, var(--muted) 48%, var(--card));
+}
+.summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .75rem; padding-bottom: .7rem; color: var(--muted-foreground); font-size: .73rem; }
+.track { --space: 1.4rem; display: flex; align-items: stretch; gap: var(--space); margin: 0; padding: 0; list-style: none; }
+.step { position: relative; flex: 1 1 0; min-width: 0; }
+.step button {
+  display: flex; flex-direction: column; gap: .3rem; width: 100%; height: 100%; padding: .55rem .65rem;
+  text-align: left; border: 1px solid var(--border); border-radius: .45rem; background: var(--card);
+}
+.step button:hover, .gap button:hover { border-color: var(--primary); }
+.step button[aria-pressed="true"] { border-color: var(--primary); outline: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
+.path button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.label { display: flex; gap: .35rem; align-items: flex-start; font-size: .78rem; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+.label svg { flex-shrink: 0; width: .9rem; height: .9rem; margin-top: .06rem; color: var(--primary); }
+.location { font-family: var(--font-mono), monospace; font-size: .71rem; line-height: 1.4; overflow-wrap: anywhere; }
+.location span { white-space: nowrap; color: var(--muted-foreground); }
+.number { margin-top: auto; color: var(--muted-foreground); font-size: .65rem; font-variant-numeric: tabular-nums; }
+.connector { position: absolute; top: calc(50% - .43rem); left: calc(-.43rem - var(--space) / 2); width: .86rem; height: .86rem; color: var(--muted-foreground); }
+.gap { display: grid; place-items: center; }
+.gap button { min-height: 2.75rem; border-block: 1px dashed var(--border); color: var(--primary); font-size: .73rem; }
+@container (min-width: 46.01rem) and (max-width: 62rem) {
+  .track { --space: .9rem; }
+  .step button { padding-inline: .45rem; }
+  .label { gap: .25rem; }
+  .gap button { font-size: .69rem; }
+}
+@container (max-width: 46rem) {
+  .track { --space: 1.1rem; flex-direction: column; }
+  .step button { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .15rem .55rem; min-height: 2.75rem; }
+  .number { grid-column: 1; grid-row: 1 / 3; margin: 0; }
+  .label, .location { grid-column: 2; }
+  .location { padding-left: 1.25rem; }
+  .connector { top: calc(-.43rem - var(--space) / 2); left: 1.45rem; transform: rotate(90deg); }
+  .gap { justify-content: start; margin-left: .55rem; }
+  .gap button { padding-inline: .4rem; }
+}

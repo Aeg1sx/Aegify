@@ -6,7 +6,7 @@ import { scanFindingsHref } from "@/lib/finding-view";
 import { Button } from "@/components/ui/button";
 import type { GatewayFileReview, GatewayReview, GatewayRouteReview } from "@/lib/gateway-inventory";
 
-const explanations: Record<GatewayRouteReview["reason"], string> = {
+export const gatewayReasons: Record<GatewayRouteReview["reason"], string> = {
   manifest_service_name: "Declared service owner",
   multiple_manifest_owners: "Multiple repositories declare this service",
   no_manifest_owner: "No repository declares this service",
@@ -36,7 +36,7 @@ const filters = [
   ["resolved", "Resolved"],
 ] as const;
 
-function RouteOwners({ route, scanId }: { route: GatewayRouteReview; scanId: string }) {
+export function RouteOwners({ route, scanId }: { route: GatewayRouteReview; scanId: string }) {
   const [expanded, setExpanded] = useState(false);
   if (!route.owners.length) return null;
   const ownerLink = (owner: string) => (
@@ -137,7 +137,7 @@ export function GatewayInventoryPanel({ review, scanId }: { review: GatewayRevie
               </div>
               <div className="min-w-0 text-sm">
                 <span className="font-medium capitalize">{route.status}</span>
-                <p className="text-xs text-muted-foreground">{explanations[route.reason]}</p>
+                <p className="text-xs text-muted-foreground">{gatewayReasons[route.reason]}</p>
                 <RouteOwners route={route} scanId={scanId} />
               </div>
             </li>

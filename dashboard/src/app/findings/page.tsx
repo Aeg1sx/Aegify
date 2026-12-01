@@ -253,7 +253,7 @@ export default function FindingsPage() {
     </div>
     {batchMessage && <p role="status" className="text-sm text-muted-foreground">{batchMessage}</p>}
     {error && <div role="alert" className="flex items-center justify-between rounded-md border border-destructive/30 p-4 text-sm text-destructive">{error}<Button variant="outline" size="sm" onClick={() => setRetry((n) => n + 1)}>Retry</Button></div>}
-    {!error && <div className={"grid items-start gap-4 " + (inspected ? "2xl:grid-cols-[minmax(0,1fr)_480px] xl:grid-cols-[minmax(0,1fr)_420px]" : "")}>
+    {!error && <div className={"triage-grid grid items-start gap-4 " + (inspected ? "with-inspector" : "")}>
       <section aria-label="Finding results" className="finding-results workbench-panel">
         <div className="workbench-heading">
           <h2 className="text-sm font-semibold">{filters.scanId ? "Occurrences in this scan" : filters.history === "true" ? "All recorded occurrences" : "Current occurrences"} <span className="ml-2 font-mono font-normal tabular-nums text-muted-foreground">{loading ? "…" : total.toLocaleString()}</span></h2>

@@ -1,0 +1,132 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleHelp, FileCode2, FolderGit2, Network, Route, Unplug } from "lucide-react";
+import type { GatewayReview, GatewayRouteReview } from "@/lib/gateway-inventory";
+import { scanFindingsHref } from "@/lib/finding-view";
+import { gatewayReasons, RouteOwners } from "@/components/gateway-inventory-panel";
+import type { RepositoryCoverage } from "@/components/repository-coverage-panel";
+import styles from "./scan-service-map.module.css";
+
+const pageSize = 4;
+const statusIcons = { resolved: Check, ambiguous: CircleHelp, unresolved: Unplug } as const;
+
+function routeLabel(route: GatewayRouteReview) {
+  return route.name || `Unnamed route · line ${route.line}`;
+}
+
+function framework(schema: string) {
+  return schema.startsWith("kong.") ? "Kong" : "Spring Cloud Gateway";
+}
+
+export function ScanServiceMap({ scanId, review, coverage }: {
+  scanId: string;
+  review?: GatewayReview | null;
+  coverage: RepositoryCoverage[];
+}) {
+  // One configuration and a bounded set of routes keep large workspaces keyboard-navigable.
+  const [fileIndex, setFileIndex] = useState(() => Math.max(0, review?.files.findIndex((file) => file.routes.length > 0) ?? 0));
+  const [routeIndex, setRouteIndex] = useState(0);
+  const file = review?.files[fileIndex];
+  const route = file?.routes[routeIndex];
+  const first = Math.floor(routeIndex / pageSize) * pageSize;
+  const total = file?.routes.length ?? 0;
+  const fileName = file?.path.split("/").at(-1);
+  const frameworks = new Set(file?.routes.map((item) => framework(item.schema)));
+  const counts = review ? review.resolved + review.ambiguous + review.unresolved : 0;
+  const partial = review?.inputStatus === "partial";
+  const StatusIcon = route && statusIcons[route.status];
+  const coverageLimit = 6;
+
+  if (!review && !coverage.length) return null;
+
+  return (
+    <section id="service-map" aria-labelledby="service-map-title" className={styles.panel}>
+      <header className={styles.heading}>
+        <div className={styles.headingGroup}>
+          <Network aria-hidden className={styles.headingIcon} />
+          <div>
+            <h2 id="service-map-title">Service map</h2>
+            <p>{review ? `${review.fileCount.toLocaleString()} configuration ${review.fileCount === 1 ? "file" : "files"} · ${counts.toLocaleString()} route ${counts === 1 ? "declaration" : "declarations"}` : "Repository coverage"}</p>
+          </div>
+        </div>
+        {review ? <a href="#gateway-inventory" className={styles.link}>Gateway ownership <ArrowDownRight aria-hidden /></a> :
+          <a href="#repository-coverage" className={styles.link}>Coverage details <ArrowDownRight aria-hidden /></a>}
+      </header>
+
+      {review && review.files.length > 1 && <div className={styles.controls}>
+        <label htmlFor="service-map-file">Configuration</label>
+        <select id="service-map-file" value={fileIndex}
+          onChange={(event) => { setFileIndex(Number(event.target.value)); setRouteIndex(0); }}>
+          {review.files.map((item, index) => <option key={index} value={index}>
+            {item.repositoryId && item.repositoryId + " · "}{item.path}
+          </option>)}
+        </select>
+      </div>}
+
+      {file && route && StatusIcon ? <>
+        <div className={styles.canvas} role="group" aria-label="Gateway configuration, declared routes and upstream repositories">
+          <div className={styles.columnLabels} aria-hidden><span>Gateway configuration</span><span>Declared route</span><span>Upstream repository</span></div>
+          <div className={styles.diagram}>
+            <div className={styles.gatewayNode}>
+              <span className={styles.nodeIcon}><Network aria-hidden /></span>
+              <div><span className={styles.kind}>{frameworks.size === 1 ? framework(route.schema) : "Gateway configuration"}</span>
+                <strong title={file.path}>{fileName}</strong>
+                {file.repositoryId && <small>{file.repositoryId}</small>}
+              </div>
+            </div>
+            <ol className={styles.routeColumn} aria-label="Routes in this configuration">
+              {file.routes.slice(first, first + pageSize).map((item, offset) => {
+                const index = first + offset;
+                const resolved = item.status === "resolved" && item.owners.length === 1;
+                return <li key={index} className={styles.flow}>
+                  <button type="button" className={styles.routeNode} aria-pressed={routeIndex === index}
+                    aria-controls="service-map-evidence" onClick={() => setRouteIndex(index)}>
+                    <Route aria-hidden />
+                    <span><strong>{routeLabel(item)}</strong><small>Line {item.line}</small></span>
+                  </button>
+                  {resolved ? <Link prefetch={false} href={scanFindingsHref(scanId, item.owners[0])}
+                    className={styles.ownerNode} aria-label={`Review scan findings for ${item.owners[0]}`}>
+                    <FolderGit2 aria-hidden /><span><span className={styles.kind}>Repository</span><strong>{item.owners[0]}</strong></span>
+                    <ArrowUpRight aria-hidden className={styles.external} />
+                  </Link> :
+                  <span className={styles.openOwner}>
+                    {item.status === "ambiguous" ? <CircleHelp aria-hidden /> : <Unplug aria-hidden />}
+                    {item.status === "ambiguous" ? item.owners.length ? `${item.owners.length} candidate owners` : "Ambiguous owner" : "Unresolved owner"}
+                  </span>}
+                </li>;
+              })}
+            </ol>
+          </div>
+          {total > pageSize && <nav aria-label="Service map route pages" className={styles.pager}>
+            <span aria-live="polite">Routes {first + 1}–{Math.min(first + pageSize, total)} of {total}</span>
+            <button type="button" aria-label="Previous routes" disabled={first === 0} onClick={() => setRouteIndex(first - pageSize)}><ChevronLeft aria-hidden /></button>
+            <button type="button" aria-label="Next routes" disabled={first + pageSize >= total} onClick={() => setRouteIndex(first + pageSize)}><ChevronRight aria-hidden /></button>
+          </nav>}
+        </div>
+        <div id="service-map-evidence" className={styles.evidence} aria-live="polite" aria-atomic="true">
+          <div><span className={styles.kind}>Selected route</span><strong>{routeLabel(route)}</strong>
+            <span className={styles.state}><StatusIcon aria-hidden /> {route.status}</span></div>
+          <div><span className={styles.kind}>Declaration</span><code>{file.path}:{route.line}</code>
+            <small>Document {route.document} · {route.schema}</small></div>
+          <div><span className={styles.kind}>Ownership evidence</span><span>{gatewayReasons[route.reason]}</span>
+            {route.owners.length > 1 && <RouteOwners route={route} scanId={scanId} />}
+          </div>
+        </div>
+      </> : <div className={styles.empty}>
+        <FileCode2 aria-hidden />
+        <div><strong>{file ? "No routes recorded for this configuration" : "No gateway routes recorded"}</strong>
+          <p>{file ? file.path : review ? "The imported inventory lists no configuration files." : "This scan includes repository coverage without gateway declarations."}</p>
+          {!file && coverage.length > 0 && <ul aria-label="Repositories in scan coverage">
+            {coverage.slice(0, coverageLimit).map((row) => <li key={row.repositoryId}><Link prefetch={false}
+              href={scanFindingsHref(scanId, row.repositoryId)}><FolderGit2 aria-hidden />{row.repositoryId}</Link></li>)}
+            {coverage.length > coverageLimit && <li><a href="#repository-coverage">View all {coverage.length} repositories</a></li>}
+          </ul>}
+        </div>
+      </div>}
+      {partial && <p className={styles.notice}><CircleHelp aria-hidden /> Partial gateway input
+        {review.omittedFiles + review.omittedRoutes > 0 && ` · ${review.omittedFiles} files and ${review.omittedRoutes} declarations omitted`}</p>}
+    </section>
+  );
+}
