@@ -1493,8 +1493,8 @@ class _GoExtractor(_BaseExtractor):
             path_node = node.child_by_field_name("path")
             if path_node:
                 module = self._node_text(path_node, source).strip('"`')
-                name = node.child_by_field_name("name")
-                alias = self._node_text(name, source) if name else None
+                alias_node = node.child_by_field_name("name")
+                alias = self._node_text(alias_node, source) if alias_node else None
                 imports.append(ImportInfo(module=module, alias=alias, line=node.start_point[0] + 1))
 
         # Functions
