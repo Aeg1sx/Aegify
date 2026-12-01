@@ -44,6 +44,7 @@ from aegify.scanner import (
     credential_randomness,
     flask_responses,
     flask_sessions,
+    go_tls,
     java_randomness,
     java_sql,
     java_types,
@@ -159,6 +160,7 @@ def parser_fingerprint() -> str:
         ).hexdigest(),
         "python_literals": hashlib.sha256(Path(python_literals.__file__).read_bytes()).hexdigest(),
         "python_values": hashlib.sha256(Path(python_values.__file__).read_bytes()).hexdigest(),
+        "go_tls": hashlib.sha256(Path(go_tls.__file__).read_bytes()).hexdigest(),
         "python_tls": hashlib.sha256(Path(python_tls.__file__).read_bytes()).hexdigest(),
         "python_xml": hashlib.sha256(Path(python_xml.__file__).read_bytes()).hexdigest(),
         "python_buffers": hashlib.sha256(Path(python_buffers.__file__).read_bytes()).hexdigest(),
@@ -1490,8 +1492,10 @@ class _GoExtractor(_BaseExtractor):
         for node in self._find_nodes(root, "import_spec"):
             path_node = node.child_by_field_name("path")
             if path_node:
-                module = self._node_text(path_node, source).strip('"')
-                imports.append(ImportInfo(module=module, line=node.start_point[0] + 1))
+                module = self._node_text(path_node, source).strip('"`')
+                name = node.child_by_field_name("name")
+                alias = self._node_text(name, source) if name else None
+                imports.append(ImportInfo(module=module, alias=alias, line=node.start_point[0] + 1))
 
         # Functions
         for node in self._find_nodes(root, "function_declaration"):
@@ -1582,6 +1586,10 @@ class _GoExtractor(_BaseExtractor):
             functions=functions,
             imports=imports,
             calls=calls,
+            go_package_declares_true=b"true" in source and go_tls.package_declares_true(root),
+            go_tls_options=go_tls.client_options(root, imports)
+            if b"InsecureSkipVerify" in source
+            else [],
         )
 
 

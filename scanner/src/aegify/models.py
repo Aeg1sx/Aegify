@@ -133,6 +133,11 @@ class FlaskResponse(BaseModel):
     parts: list[FlaskBodyPart]
 
 
+class GoClientTLSOption(BaseModel):
+    client: str
+    line: int = Field(ge=1)
+
+
 class PythonTLSSetting(BaseModel):
     """A statically identified client or process-wide TLS configuration."""
 
@@ -291,6 +296,8 @@ class FileAST(BaseModel):
     jinja_environments: list[JinjaEnvironment] = Field(default_factory=list)
     python_signing_keys: list[PythonSigningKey] = Field(default_factory=list)
     credential_randomness: list[CredentialRandomness] = Field(default_factory=list)
+    go_package_declares_true: bool = False
+    go_tls_options: list[GoClientTLSOption] = Field(default_factory=list)
     tls_settings: list[PythonTLSSetting] = Field(default_factory=list)
     wrangler_settings: list[WranglerSetting] = Field(default_factory=list)
     repository_id: str = ""
