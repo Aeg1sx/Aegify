@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { captureReviewSources, executeSourceTool, parseSourceToolRequest, SOURCE_TOOL_LIMITS, validateReviewSources } from "./ai-source-tools.ts";
 import { sourceDigest } from "./source-snapshot.ts";
 import { emptySourceSession, finalizeSourceReview, parseSourceResponse, runSourceRequests, saveSourceEvidence, sourceReviewPrompt, validateSavedSourceEvidence } from "./ai-source-review.ts";
-import { batchPrompt, packSnapshot, reviewSystem, type ReviewResult, type ReviewSnapshot } from "./ai-review-contract.ts";
+import { batchPrompt, packSnapshot, redactManifestFinding, reviewSystem, type ReviewResult, type ReviewSnapshot } from "./ai-review-contract.ts";
 import { sanitizeLLMSourceText } from "./llm-safety.ts";
 
 const hex = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -263,5 +263,14 @@ test("a positive flow review requires citations for the recorded origin and the 
   }).results[0];
   assert.equal(finalize(ids.slice(0, 1)).verdict, "needs_review");
   assert.equal(finalize(ids.slice(1)).verdict, "needs_review");
+  assert.equal(finalize(ids).verdict, "likely_true_positive");
+  snap.findings[0].data.taintFlow = JSON.stringify([{ file: "main.py", line: 1, message: "sink: operation" }]);
+  assert.equal(finalize(ids).verdict, "needs_review");
+  snap.findings[0].data.taintFlow = "incomplete historical flow";
+  snap.findings[0] = redactManifestFinding(snap.findings[0]);
+  assert.equal(snap.findings[0].data.taintFlow, undefined);
+  assert.ok(snap.findings[0].omittedFields.includes("taintFlow"));
+  assert.equal(finalize(ids).verdict, "needs_review");
+  snap.findings[0].omittedFields = [];
   assert.equal(finalize(ids).verdict, "likely_true_positive");
 });
