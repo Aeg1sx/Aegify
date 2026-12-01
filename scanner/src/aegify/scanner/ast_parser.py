@@ -369,28 +369,34 @@ class ASTParser:
 
     @staticmethod
     def _bind_callers(ast: FileAST, functions: list[FunctionDef]) -> None:
-        for call in ast.calls:
-            candidates = [
-                function
-                for function in functions
-                if function.line_start <= call.line <= function.line_end
-                and (
-                    function.source_columns is None
-                    or (function.line_start, function.source_columns[0])
-                    <= (call.line, call.column)
-                    < (function.line_end, function.source_columns[1])
-                )
-            ]
-            if candidates:
-                caller = min(
-                    candidates,
-                    key=lambda item: (
-                        item.line_end - item.line_start,
-                        -item.line_start,
-                        -(item.source_columns or (0, 0))[0],
-                        (item.source_columns or (0, 0))[1],
-                    ),
-                )
+        # Stable sorting preserves the original tie break for identical ranges.
+        definitions = sorted(functions, key=lambda fn: fn.line_start)
+        active: list[FunctionDef] = []
+        index = 0
+        for call in sorted(ast.calls, key=lambda call: call.line):
+            while index < len(definitions) and definitions[index].line_start <= call.line:
+                active.append(definitions[index])
+                index += 1
+            active = [fn for fn in active if fn.line_end >= call.line]
+            candidates = (
+                fn
+                for fn in active
+                if fn.source_columns is None
+                or (fn.line_start, fn.source_columns[0])
+                <= (call.line, call.column)
+                < (fn.line_end, fn.source_columns[1])
+            )
+            caller = min(
+                candidates,
+                default=None,
+                key=lambda fn: (
+                    fn.line_end - fn.line_start,
+                    -fn.line_start,
+                    -(fn.source_columns or (0, 0))[0],
+                    (fn.source_columns or (0, 0))[1],
+                ),
+            )
+            if caller is not None:
                 call.caller_symbol_id = caller.symbol_id
                 if caller.source_columns is not None:
                     call.in_function = caller.qualified_name
@@ -530,12 +536,14 @@ class _BaseExtractor:
         return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
 
     def _find_nodes(self, node: Node, type_name: str) -> list[Node]:
-        """Recursively find all nodes of a given type."""
+        """Find named syntax nodes in source order, including the subtree root."""
         results: list[Node] = []
-        if node.type == type_name:
-            results.append(node)
-        for child in node.children:
-            results.extend(self._find_nodes(child, type_name))
+        pending = [node]
+        while pending:
+            current = pending.pop()
+            if current.type == type_name:
+                results.append(current)
+            pending.extend(reversed(current.named_children))
         return results
 
     def _find_enclosing_function(
