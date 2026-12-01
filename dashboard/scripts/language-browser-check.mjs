@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkDetailLanguages } from "./detail-language-browser-check.mjs";
 import { URL } from "node:url";
 import { gatewayStorage, parseGatewayInventory } from "../src/lib/gateway-inventory.ts";
 
@@ -61,6 +62,7 @@ export async function checkDashboardLanguages(browser, origin, session, db, proj
     assert.equal(await page.$eval('input[name="action"]', input => input.value), "locale.fixture");
     await text("행위자 ID");
     await text("조건에 맞는 이벤트가 없습니다");
+    await checkDetailLanguages(page, origin, db, scan.id, finding.id);
     await open("/scans/" + scan.id);
     await text("sample/Settings");
     await text("스캔 기록");

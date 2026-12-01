@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useState } from "react";
 import { AlertTriangle, Check, Clipboard, ShieldCheck, FileSearch } from "lucide-react";
 
@@ -45,6 +46,7 @@ function EvidenceList({ title, values, tone }: {
   values: string[];
   tone: "positive" | "negative" | "gap";
 }) {
+  const { t } = useI18n();
   const marker = { positive: "bg-primary", negative: "bg-muted-foreground", gap: "bg-[var(--severity-medium)]" };
   return <section className="min-w-0 px-4 py-3">
     <h4 className="mb-2 inline-flex items-center gap-2 text-sm font-semibold">
@@ -52,7 +54,7 @@ function EvidenceList({ title, values, tone }: {
     </h4>
     {values.length
       ? <ul className="list-disc space-y-1.5 break-words pl-4 text-sm leading-relaxed">{values.map((value, index) => <li key={index}>{value}</li>)}</ul>
-      : <p className="text-sm text-muted-foreground">None recorded</p>}
+      : <p className="text-sm text-muted-foreground">{t("None recorded")}</p>}
   </section>;
 }
 
@@ -79,6 +81,7 @@ function CopyBlock({ label, value }: { label: string; value: string }) {
 }
 
 export function AIEvidencePanel({ review, language, original }: { review: AIReviewView; language?: string; original: string }) {
+  const { t } = useI18n();
   const harnessPlan = Object.keys(review.proof.harnessPlan).length
     ? JSON.stringify(review.proof.harnessPlan, null, 2)
     : "";
@@ -90,27 +93,27 @@ export function AIEvidencePanel({ review, language, original }: { review: AIRevi
   return (
     <div className="space-y-5">
       <div className="border-l-[3px] border-primary bg-muted/60 px-4 py-3">
-        <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><FileSearch aria-hidden className="size-4 text-primary" />{VERDICT_LABELS[review.verdict]}</h3>
-        <p className="mt-1.5 text-sm text-muted-foreground">AI review
+        <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><FileSearch aria-hidden className="size-4 text-primary" />{t(VERDICT_LABELS[review.verdict])}</h3>
+        <p className="mt-1.5 text-sm text-muted-foreground">{t("AI review")}
           {review.sourceEvidence?.model && " · " + review.sourceEvidence.model}
           {review.verdict !== "needs_review" && ` · ${Math.round(review.confidence * 100)}% model estimate`}
         </p>
       </div>
 
-      {review.analysis && <div className="max-w-prose"><h4 className="mb-2 text-sm font-medium">Analysis</h4><Markdown content={review.analysis} /></div>}
+      {review.analysis && <div className="max-w-prose"><h4 className="mb-2 text-sm font-medium">{t("Analysis")}</h4><Markdown content={review.analysis} /></div>}
 
       <div className="divide-y border-y border-border">
-        {review.verdict === "needs_review" && <EvidenceList title="Evidence gaps" values={review.evidenceGaps} tone="gap" />}
-        {review.evidenceFor.length > 0 && <EvidenceList title="Evidence for" values={review.evidenceFor} tone="positive" />}
-        {review.evidenceAgainst.length > 0 && <EvidenceList title="Evidence against" values={review.evidenceAgainst} tone="negative" />}
-        {review.verdict !== "needs_review" && review.evidenceGaps.length > 0 && <EvidenceList title="Evidence gaps" values={review.evidenceGaps} tone="gap" />}
+        {review.verdict === "needs_review" && <EvidenceList title={t("Evidence gaps")} values={review.evidenceGaps} tone="gap" />}
+        {review.evidenceFor.length > 0 && <EvidenceList title={t("Evidence for")} values={review.evidenceFor} tone="positive" />}
+        {review.evidenceAgainst.length > 0 && <EvidenceList title={t("Evidence against")} values={review.evidenceAgainst} tone="negative" />}
+        {review.verdict !== "needs_review" && review.evidenceGaps.length > 0 && <EvidenceList title={t("Evidence gaps")} values={review.evidenceGaps} tone="gap" />}
       </div>
-      {review.riskAssessment && <p className="text-xs text-muted-foreground">Model risk assessment: <span className="font-medium text-foreground">{review.riskAssessment}</span></p>}
+      {review.riskAssessment && <p className="text-xs text-muted-foreground">{t("Model risk assessment:")} <span className="font-medium text-foreground">{review.riskAssessment}</span></p>}
       {review.attackScenario && <div><h4 className="mb-2 text-sm font-medium">Bounded attack scenario</h4><Markdown content={review.attackScenario} /></div>}
       {(review.remediation || review.remediationSteps.length > 0 || review.fixedCode) && <>
       <Separator />
       <div className="space-y-3">
-        <h4 className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="h-4 w-4" />Remediation</h4>
+        <h4 className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="h-4 w-4" />{t("Remediation")}</h4>
         {review.remediation && <Markdown content={review.remediation} />}
         {review.remediationSteps.length > 0 && (
           <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">

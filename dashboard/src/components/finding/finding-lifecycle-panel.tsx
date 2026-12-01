@@ -30,7 +30,7 @@ export function FindingLifecyclePanel({ baselineState, identity }: {
     <div className="space-y-3">
       <dl className="finding-facts">
         <div><dt>{t("Baseline change")}</dt><dd className={baselineState === "regressed" ? "font-semibold text-destructive" : "font-medium"}>
-          {baselineState ? baselineState[0].toUpperCase() + baselineState.slice(1).replaceAll("_", " ") : "Unrecorded"}
+          {baselineState ? t(baselineState[0].toUpperCase() + baselineState.slice(1).replaceAll("_", " ")) : t("Unrecorded")}
         </dd></div>
         {identity && <>
           <div><dt>{t("Occurrences")}</dt><dd className="tabular-nums">{identity.occurrenceCount}</dd></div>
