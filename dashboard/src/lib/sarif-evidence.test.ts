@@ -80,7 +80,7 @@ test("all invocation statuses and diagnostics constrain completion and absence",
     [{ executionSuccessful: false, properties: { analysisStatus: "partial" } }, "partial"],
     [{ executionSuccessful: false, properties: { analysisStatus: "completed" } }, "failed"],
     [{ executionSuccessful: true, properties: { analysisStatus: null } }, "failed"],
-    [{}, "failed"],
+    [{}, "partial"],
     [{ executionSuccessful: true, properties: { analysisGaps: [{ code: "parse_error" }] } }, "partial"],
     [{ executionSuccessful: true, properties: { analysisGaps: "malformed" } }, "partial"],
     [{ executionSuccessful: true, properties: { taintAnalysis: { truncated: true } } }, "partial"],
@@ -91,7 +91,15 @@ test("all invocation statuses and diagnostics constrain completion and absence",
       assert.equal(canReconcileScanAbsence(health, "main", "main"), false);
     }
   }
-  assert.equal(scanHealthForRun(run, []).status, "failed");
+  assert.equal(scanHealthForRun(run, []).status, "partial");
+  const legacy = { analysisScope: "repository", analyzedFiles: ["app.py"], evaluatedRules: ["DEMO"] };
+  for (const invocations of [undefined, [], [{}], [{ executionSuccessful: true }, {}]]) {
+    const unknown = scanHealthForRun(legacy, invocations);
+    assert.equal(unknown.status, "partial");
+    assert.equal(canReconcileScanAbsence(unknown, "main", "main"), false);
+  }
+  assert.equal(scanHealthForRun({ ...legacy, analysisStatus: "failed" }).status, "failed");
+  assert.equal(scanHealthForRun(legacy, [{ executionSuccessful: false }]).status, "failed");
   assert.equal(scanHealthForRun({ ...run, analysisStatus: "partial" }, [done, {
     executionSuccessful: true, properties: { analysisStatus: "failed" },
   }]).status, "failed");

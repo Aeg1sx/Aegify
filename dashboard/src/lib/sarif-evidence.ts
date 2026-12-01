@@ -276,10 +276,11 @@ export function scanHealthForRun(
   // The producer marks partial scans executionSuccessful=false. Preserve that distinction
   // while requiring every invocation to agree before treating the full run as completed.
   const failedDeclaration = declarations.some((status) => status !== undefined && status !== "completed" && status !== "partial");
-  const unsuccessful = invocations.length ? invocations.some((item) => item?.executionSuccessful !== true &&
-    (item?.properties?.analysisStatus ?? runProperties?.analysisStatus) !== "partial") : runProperties?.analysisStatus !== "partial";
+  const unsuccessful = invocations.some((item) => item?.executionSuccessful === false &&
+    (item?.properties?.analysisStatus ?? runProperties?.analysisStatus) !== "partial");
+  const missingOutcome = !invocations.length || invocations.some((item) => typeof item?.executionSuccessful !== "boolean");
   const status = failedDeclaration || unsuccessful ? "failed"
-    : declarations.includes("partial") || gaps.length ? "partial" : "completed";
+    : missingOutcome || declarations.includes("partial") || gaps.length ? "partial" : "completed";
   const health: ScanHealth = {
     status,
     scope: scope === "repository" || scope === "workspace" || scope === "files" ? scope : "unknown",
