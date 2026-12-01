@@ -57,28 +57,38 @@ async function temporarySnapshot(): Promise<FileHandle> {
   }
 }
 
-export async function exportAuditSnapshot(db: PrismaClient, projectId: string, userId: string | null, env: AuthEnvironment, signal: AbortSignal) {
+export async function auditSnapshot<Scope>(
+  db: PrismaClient, signal: AbortSignal,
+  authorize: (tx: Prisma.TransactionClient) => Promise<Scope>,
+  readBatch: (tx: Prisma.TransactionClient, scope: Scope, cursor: string | null) => Promise<{ id: string }[]>,
+) {
   const file = await temporarySnapshot();
   try {
-    const count = await db.$transaction(async (tx) => {
-      await checkAdmin(tx, projectId, userId, env);
+    const result = await db.$transaction(async (tx) => {
+      const scope = await authorize(tx);
       let count = 0;
       let cursor: string | null = null;
       for (;;) {
         signal.throwIfAborted();
-        const events = await readEvents(tx, projectId, 100, cursor);
+        const events = await readBatch(tx, scope, cursor);
         if (events.length) {
           await file.writeFile(events.map((event) => JSON.stringify(event) + "\n").join(""));
           count += events.length;
         }
-        if (events.length < 100) return count;
+        if (events.length < 100) return { count, scope };
         cursor = events[events.length - 1].id;
       }
     }, { timeout: 120_000 });
     signal.throwIfAborted();
-    return { file, count, bytes: (await file.stat()).size };
+    return { file, ...result, bytes: (await file.stat()).size };
   } catch (error) {
     await file.close();
     throw error;
   }
+}
+
+
+export function exportAuditSnapshot(db: PrismaClient, projectId: string, userId: string | null, env: AuthEnvironment, signal: AbortSignal) {
+  return auditSnapshot(db, signal, (tx) => checkAdmin(tx, projectId, userId, env),
+    (tx, _scope, cursor) => readEvents(tx, projectId, 100, cursor));
 }

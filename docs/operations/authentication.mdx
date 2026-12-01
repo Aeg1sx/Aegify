@@ -178,3 +178,11 @@ authorize uploads.
 Audit records survive project deletion in the database. Export them before
 deleting a project if you need a downloadable copy. Include the database in
 protected backups and retain exported records according to your audit policy.
+
+## Audit log
+
+Open **Audit log** in the Investigation menu. Project administrators can read events for projects they administer. Workspace administrators can also read account events, workspace changes and the original project IDs on retained events after a project is deleted.
+
+Filter by project, exact actor ID, exact action or an inclusive UTC date range. Select an action or actor in the table to filter by that value. **Export JSONL** downloads all matching events in newest-first order. Each line contains the event ID, timestamp, project ID, actor ID, action and target ID. The project access panel also provides the detailed audit export for one project.
+
+Successful sign-ins create an `account.sign_in` event. Revoking all sessions creates `account.sessions.revoked` in the same transaction as the session version update. Both record the internal account ID. These account events omit credentials, email addresses and provider responses. The central log excludes the free-form details of all events.

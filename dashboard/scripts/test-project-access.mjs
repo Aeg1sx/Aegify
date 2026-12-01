@@ -413,6 +413,37 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const foreignEvent = await db.auditEvent.create({ data: {
       projectId: b.id, actorId: "history-fixture", action: "project.review", targetId: b.id, details: "FOREIGN-AUDIT-RECORD",
     } });
+    assert.equal((await call("/api/account/access")).auditReader, true);
+    assert.equal((await call("/api/account/access", { user: "outside" })).auditReader, false);
+    await call("/api/audit", { user: null, status: 401 });
+    await call("/api/audit", { user: "outside", status: 403 });
+    await call("/api/audit?format=jsonl", { user: "outside", status: 403 });
+    await call("/api/audit?projectId=" + b.id, { status: 404 });
+    await call("/api/audit?projectId=" + b.id + "&format=jsonl", { status: 404 });
+    const centralFilter = "/api/audit?actor=history-fixture&action=import.reviewed&from=2026-01-01&to=2026-01-01";
+    const central = await call(centralFilter + "&limit=10");
+    assert.deepEqual(central.projects.map(p => p.id), [a.id]);
+    assert.equal(central.events.length, 10);
+    assert.equal(central.events[0].id, records.at(-1).id);
+    assert.ok(central.events.every(event => event.projectId === a.id && !Object.hasOwn(event, "details")));
+    const older = await call(centralFilter + "&limit=10&cursor=" + central.nextCursor);
+    const newer = await call(centralFilter + "&limit=10&direction=newer&cursor=" + older.previousCursor);
+    assert.deepEqual(newer.events, central.events);
+    await call(centralFilter + "&cursor=" + foreignEvent.id, { status: 400 });
+    await call("/api/audit?from=2026-02-29", { status: 400 });
+    await call("/api/audit?from=2026-03-02&to=2026-03-01", { status: 400 });
+    await call("/api/audit?actor=alice&actor=bob", { status: 400 });
+    const filteredExport = await globalThis.fetch(origin + centralFilter + "&format=jsonl", {headers:{cookie:`authjs.session-token=${cookies.alice}`}});
+    assert.equal(filteredExport.status, 200);
+    assert.equal(Number(filteredExport.headers.get("x-aegify-event-count")), records.length);
+    const exportedEvents = (await filteredExport.text()).trimEnd().split("\n").map(line => JSON.parse(line));
+    assert.deepEqual(exportedEvents.map(e => e.id), records.map(r => r.id).reverse());
+    assert.ok(exportedEvents.every(e => !Object.hasOwn(e, "details")));
+    await call("/api/account/revoke-sessions", { user: "outside", method: "POST" });
+    await call("/api/account/access", { user: "outside", status: 401 });
+    const globalEvents = await call("/api/audit?action=account.sessions.revoked", { user: "root" });
+    assert.ok(globalEvents.events.some(e => e.projectId === null && e.actorId === "outside" && e.targetId === "outside"));
+    assert.equal((await call("/api/audit?action=account.sessions.revoked")).events.length, 0);
     const observed = await db.auditEvent.findMany({ where: { projectId: a.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const firstAudit = await call(logUrl);
     assert.equal(firstAudit.events.length, 100); assert.ok(firstAudit.nextCursor);

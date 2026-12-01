@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import { auditDownload } from "@/lib/audit-download";
 import { NextRequest, NextResponse } from "next/server";
 import { accessError, requireResource } from "@/lib/access";
 import { createPrismaClient, prisma } from "@/lib/prisma";
@@ -27,17 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       // The read snapshot can outlive a role or session change; recheck before handing it off.
       const current = await requireResource(request, "project", id, "admin");
       if (current instanceof Response) { await snapshot.file.close(); return current; }
-      const downloadHeaders = {
-        ...headers, "Content-Type": "application/x-ndjson; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="aegify-project-audit.jsonl"',
-        "X-Aegify-Export-Bytes": String(snapshot.bytes), "X-Aegify-Event-Count": String(snapshot.count),
-      };
-      if (request.method === "HEAD" || snapshot.bytes === 0) {
-        await snapshot.file.close();
-        return new Response(null, { headers: downloadHeaders });
-      }
-      const body = snapshot.file.createReadStream({ start: 0, autoClose: true, signal: request.signal });
-      return new Response(Readable.toWeb(body) as ReadableStream<Uint8Array>, { headers: downloadHeaders });
+      return await auditDownload(snapshot, request, "aegify-project-audit.jsonl");
     } catch (error) {
       await snapshot.file.close();
       throw error;
