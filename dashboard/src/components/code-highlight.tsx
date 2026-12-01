@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { bundledLanguages, codeToTokens, type BundledLanguage, type ThemedToken } from "shiki";
 import { Check, Copy, FileCode2, WrapText } from "lucide-react";
@@ -18,6 +19,7 @@ interface CodeHighlightProps {
 }
 
 export function CodeHighlight({ code, language, filePath, lineStart = 1, highlightStart, highlightEnd, selectedLine, onLineSelect, label }: CodeHighlightProps) {
+  const { t } = useI18n();
   const id = useId();
   const selectedRef = useRef<HTMLTableRowElement>(null);
   const [wrap, setWrap] = useState(false);
@@ -47,20 +49,20 @@ export function CodeHighlight({ code, language, filePath, lineStart = 1, highlig
   }, [copyState]);
 
   return (
-    <figure className="code-frame min-w-0 overflow-hidden border-y border-border bg-card text-foreground" aria-label={filePath || label || "Code snippet"}>
+    <figure className="code-frame min-w-0 overflow-hidden border-y border-border bg-card text-foreground" aria-label={filePath || label || t("Code snippet")}>
       <figcaption className="flex min-h-11 items-center gap-1 border-b border-border bg-muted/60 px-3 text-xs">
         <FileCode2 aria-hidden className="mr-1 size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 py-2 font-mono [overflow-wrap:anywhere]">
           {filePath ? filePath.split(/(?<=[\\/])/).map((part, index) => <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>) : label || lang}{reported && <>:{reported}</>}
         </span>
-        {code && <><button type="button" aria-label="Wrap code lines" title="Wrap code lines" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className="grid size-11 shrink-0 place-items-center rounded hover:bg-accent aria-pressed:bg-accent"><WrapText aria-hidden className="size-4" /></button>
-        <button type="button" className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-2 hover:bg-accent" aria-label="Copy code" title="Copy code" onClick={async () => {
+        {code && <><button type="button" aria-label={t("Wrap code lines")} title={t("Wrap code lines")} aria-pressed={wrap} onClick={() => setWrap(!wrap)} className="grid size-11 shrink-0 place-items-center rounded hover:bg-accent aria-pressed:bg-accent"><WrapText aria-hidden className="size-4" /></button>
+        <button type="button" className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-2 hover:bg-accent" aria-label={t("Copy code")} title={t("Copy code")} onClick={async () => {
           try { await navigator.clipboard.writeText(code); setCopyState("Copied"); }
           catch { setCopyState("Copy failed"); }
-        }}>{copyState === "Copied" ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}<span className={copyState ? "" : "sr-only sm:not-sr-only"} aria-live="polite">{copyState || "Copy"}</span></button></>}
+        }}>{copyState === "Copied" ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}<span className={copyState ? "" : "sr-only sm:not-sr-only"} aria-live="polite">{t(copyState || "Copy")}</span></button></>}
       </figcaption>
-      {!code ? <p className="p-5 text-sm text-muted-foreground">No source snippet in this artifact.</p> : (
-        <div className="code-scroll max-h-[480px] overflow-auto py-2" tabIndex={0} aria-label="Scrollable source code">
+      {!code ? <p className="p-5 text-sm text-muted-foreground">{t("No source snippet in this artifact.")}</p> : (
+        <div className="code-scroll max-h-[480px] overflow-auto py-2" tabIndex={0} aria-label={t("Scrollable source code")}>
           <table className="w-full border-collapse font-mono text-[13px] leading-6"><tbody>
             {lines.map((line, index) => {
               const number = (lineStart ?? 1) + index;
@@ -81,7 +83,7 @@ export function CodeHighlight({ code, language, filePath, lineStart = 1, highlig
       )}
       {code && <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground">
         <span>{lineStart === null ? "Relative line numbers" : "Excerpt · L" + lineRange(lineStart, lineStart + lines.length - 1)}</span>
-        {truncated && <span>Preview limited to 100,000 characters · copy includes the full snippet</span>}
+        {truncated && <span>{t("Preview limited to 100,000 characters · copy includes the full snippet")}</span>}
       </div>}
     </figure>
   );

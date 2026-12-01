@@ -172,7 +172,7 @@ export default function UploadPage() {
                   {([["Resolved", gateway.resolved], ["Ambiguous", gateway.ambiguous], ["Unresolved", gateway.unresolved]] as const).map(([label, count]) => (
                     <li key={label}>
                       <span className="block text-lg font-semibold tabular-nums">{count}</span>
-                      <span className="text-xs text-muted-foreground">{label}</span>
+                      <span className="text-xs text-muted-foreground">{t(label)}</span>
                     </li>
                   ))}
                 </ul>

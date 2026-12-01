@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -50,17 +51,18 @@ interface Project {
   severities: Record<string, number>;
 }
 
-const date = new Intl.DateTimeFormat(undefined, {
+const dateDateOptions = {
   month: "short",
   day: "numeric",
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
-});
+} as const;
 const countLabel = (count: number, noun: string) =>
   count.toLocaleString() + " " + noun + (count === 1 ? "" : "s");
 
 function ScanRow({ scan, repository }: { scan: Scan; repository: string }) {
+  const { locale, t } = useI18n();
   const finished = scan.status === "completed";
   const ongoing = ["pending", "running", "queued"].includes(scan.status);
   const count = scan._count.findings;
@@ -90,7 +92,7 @@ function ScanRow({ scan, repository }: { scan: Scan; repository: string }) {
         <div className="space-y-1">
           <span className="inline-flex items-center gap-2 text-sm capitalize">
             <span data-state={scan.status} aria-hidden className="project-scan-dot" />
-            {scan.status || "Unknown"}
+            {scan.status || t("Unknown")}
           </span>
           <span className="block text-xs text-muted-foreground">
             {result}
@@ -98,7 +100,7 @@ function ScanRow({ scan, repository }: { scan: Scan; repository: string }) {
           </span>
         </div>
         <div className="project-scan-time">
-          <time dateTime={scan.createdAt}>{date.format(new Date(scan.createdAt))}</time>
+          <time dateTime={scan.createdAt}>{new Intl.DateTimeFormat(locale, dateDateOptions).format(new Date(scan.createdAt))}</time>
           {measures.length > 0 && <span>{measures.join(" · ")}</span>}
         </div>
       </Link>
@@ -115,29 +117,30 @@ function ScanRow({ scan, repository }: { scan: Scan; repository: string }) {
 }
 
 function History({ project, path }: { project: Project; path: string }) {
+  const { t } = useI18n();
   const { page, pages, limit } = project.scanPage;
   const pageLink = (value: number) => (value === 1 ? path : path + "?page=" + value);
   return (
     <section aria-labelledby="scan-history" className="project-history min-w-0">
       <header className="project-section-heading">
-        <h2 id="scan-history">Scan history</h2>
+        <h2 id="scan-history">{t("Scan history")}</h2>
         <span className="text-sm text-muted-foreground">{countLabel(project.scanCount, "scan")}</span>
       </header>
       {project.scans.length ? (
         <>
           <div aria-hidden className="project-scan-labels">
-            <span>Revision</span>
-            <span>Scan result</span>
-            <span>Recorded</span>
+            <span>{t("Revision")}</span>
+            <span>{t("Scan result")}</span>
+            <span>{t("Recorded")}</span>
           </div>
-          <ol aria-label="Project scan history" className="divide-y border-b">
+          <ol aria-label={t("Project scan history")} className="divide-y border-b">
             {project.scans.map((scan) => (
               <ScanRow key={scan.id} scan={scan} repository={project.ownerSlug} />
             ))}
           </ol>
           {pages > 1 && (
             <nav
-              aria-label="Scan history pages"
+              aria-label={t("Scan history pages")}
               className="flex flex-wrap items-center justify-between gap-x-4 pt-1 text-sm"
             >
               <span className="py-2 text-muted-foreground tabular-nums">
@@ -147,12 +150,12 @@ function History({ project, path }: { project: Project; path: string }) {
                 {page > 1 && (
                   <Link className="project-text-link" href={pageLink(page - 1)} scroll={false} rel="prev">
                     <ArrowLeft aria-hidden />
-                    Previous
+                    {t("Previous")}
                   </Link>
                 )}
                 {page < pages && (
                   <Link className="project-text-link" href={pageLink(page + 1)} scroll={false} rel="next">
-                    Next
+                    {t("Next")}
                     <ArrowRight aria-hidden />
                   </Link>
                 )}
@@ -162,7 +165,7 @@ function History({ project, path }: { project: Project; path: string }) {
         </>
       ) : (
         <p className="border-b py-7 text-sm text-muted-foreground">
-          No scans have been recorded for this project.
+          {t("No scans have been recorded for this project.")}
         </p>
       )}
     </section>
@@ -170,9 +173,10 @@ function History({ project, path }: { project: Project; path: string }) {
 }
 
 export default function ProjectDetailPage() {
+  const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
   return (
-    <Suspense fallback={<p role="status">Loading project…</p>}>
+    <Suspense fallback={<p role="status">{t("Loading project…")}</p>}>
       <ProjectRecord key={id} id={id} />
     </Suspense>
   );
@@ -181,6 +185,7 @@ export default function ProjectDetailPage() {
 type Action = "scan" | "connect" | "disconnect" | "archive" | "restore";
 
 function ProjectRecord({ id }: { id: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const params = useSearchParams();
   const requested = Number(params.get("page"));
@@ -317,7 +322,7 @@ function ProjectRecord({ id }: { id: string }) {
   const back = (
     <Link href={project?.archived ? "/projects?archived=true" : "/projects"} className="project-text-link">
       <ArrowLeft aria-hidden />
-      Projects
+      {t("Projects")}
     </Link>
   );
   if (!project)
@@ -328,12 +333,12 @@ function ProjectRecord({ id }: { id: string }) {
           <>
             <p role="alert">{loadError}</p>
             <Button variant="outline" className="min-h-11" onClick={reload}>
-              Retry
+              {t("Retry")}
             </Button>
           </>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading project…
+            {t("Loading project…")}
           </p>
         )}
       </div>
@@ -348,11 +353,11 @@ function ProjectRecord({ id }: { id: string }) {
   const readFindings = "/findings?projectId=" + encodeURIComponent(id);
   return (
     <article className="project-record min-w-0 pb-6">
-      <nav aria-label="Project navigation">{back}</nav>
+      <nav aria-label={t("Project navigation")}>{back}</nav>
       <header className="project-masthead">
         <div className="min-w-0">
           {project.archived && (
-            <p className="mb-1 text-sm font-medium text-muted-foreground">Archived project</p>
+            <p className="mb-1 text-sm font-medium text-muted-foreground">{t("Archived project")}</p>
           )}
           <h1 ref={title} tabIndex={-1} className="workbench-title wrap-anywhere">
             {project.name}
@@ -367,7 +372,7 @@ function ProjectRecord({ id }: { id: string }) {
           <Button asChild variant="outline" className="min-h-11">
             <Link href={path + "/rule-lab"}>
               <BookOpen aria-hidden />
-              Rule lab
+              {t("Rule lab")}
             </Link>
           </Button>
           {canScan && (
@@ -388,20 +393,20 @@ function ProjectRecord({ id }: { id: string }) {
               }}
             >
               <GitBranch aria-hidden />
-              Connect repository
+              {t("Connect repository")}
             </Button>
           )}
           {admin && !active && (
             <Button className="min-h-11" disabled={!!busy} onClick={() => act("restore")}>
               <RotateCcw aria-hidden />
-              Restore project
+              {t("Restore project")}
             </Button>
           )}
         </div>
       </header>
       <dl className="project-facts">
         <div>
-          <dt>Repository</dt>
+          <dt>{t("Repository")}</dt>
           <dd>
             {name ? (
               href ? (
@@ -423,17 +428,17 @@ function ProjectRecord({ id }: { id: string }) {
           </dd>
         </div>
         <div>
-          <dt>Default branch</dt>
+          <dt>{t("Default branch")}</dt>
           <dd className="font-mono">{project.defaultBranch || "Not recorded"}</dd>
         </div>
         <div>
-          <dt>Your role</dt>
+          <dt>{t("Your role")}</dt>
           <dd className="capitalize">{project.accessRole}</dd>
         </div>
       </dl>
       {project.archived && (
         <p className="mt-3 text-sm text-muted-foreground">
-          Scan history is available. New source scans and CI uploads are paused.
+          {t("Scan history is available. New source scans and CI uploads are paused.")}
         </p>
       )}
       {notice && (
@@ -448,7 +453,7 @@ function ProjectRecord({ id }: { id: string }) {
           </p>
           {conflict && (
             <Button className="min-h-11" variant="link" onClick={reload}>
-              Reload project
+              {t("Reload project")}
             </Button>
           )}
         </div>
@@ -456,13 +461,13 @@ function ProjectRecord({ id }: { id: string }) {
       <div className="project-workspace">
         <section className="project-findings min-w-0" aria-labelledby="project-findings">
           <header className="project-section-heading">
-            <h2 id="project-findings">Current findings</h2>
+            <h2 id="project-findings">{t("Current findings")}</h2>
             <Link
               className="project-text-link text-sm"
-              aria-label="View all findings for this project"
+              aria-label={t("View all findings for this project")}
               href={readFindings}
             >
-              View all
+              {t("View all")}
               <ArrowRight aria-hidden />
             </Link>
           </header>
@@ -482,7 +487,7 @@ function ProjectRecord({ id }: { id: string }) {
               setSettingsVisited(true);
             }}
           >
-            Project settings
+            {t("Project settings")}
             <ChevronDown aria-hidden className={"size-4 " + (settings ? "rotate-180" : "")} />
           </button>
           <div hidden={!settings} id="project-settings" className="pb-4">
@@ -514,7 +519,7 @@ function ProjectRecord({ id }: { id: string }) {
                             );
                           }}
                         >
-                          Cancel
+                          {t("Cancel")}
                         </Button>
                         <Button className="min-h-11" disabled={!!busy} onClick={() => act(confirm)}>
                           {confirm === "archive" ? "Confirm archive" : "Confirm disconnect"}
@@ -529,7 +534,7 @@ function ProjectRecord({ id }: { id: string }) {
                             id="project-disconnect"
                             onClick={() => setConfirm("disconnect")}
                           >
-                            Disconnect repository
+                            {t("Disconnect repository")}
                           </Button>
                         )}
                         <Button
@@ -538,7 +543,7 @@ function ProjectRecord({ id }: { id: string }) {
                           id="project-archive"
                           onClick={() => setConfirm("archive")}
                         >
-                          Archive project
+                          {t("Archive project")}
                         </Button>
                       </>
                     )}

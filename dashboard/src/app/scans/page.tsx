@@ -277,7 +277,7 @@ export default function ScansPage() {
             >
               {REFRESH_OPTIONS.map(([label, value]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
@@ -325,7 +325,7 @@ export default function ScansPage() {
               <tr>
                 {["Repository / run", "Status", "Findings", "Recorded"].map((label) => (
                   <th scope="col" key={label} className="px-3 py-2.5 font-medium">
-                    {label}
+                    {t(label)}
                   </th>
                 ))}
               </tr>
