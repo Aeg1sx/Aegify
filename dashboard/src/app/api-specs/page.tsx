@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, Download, FileText, FileUp, Link2 } from "lucide-react";
@@ -45,6 +46,7 @@ const date = (value: string) =>
   new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export default function ApiSpecificationsPage() {
+  const { t } = useI18n();
   const [scans, setScans] = useState<Scan[]>([]);
   const [scanId, setScanId] = useState("");
   const [repositoryId, setRepositoryId] = useState<string | null>(null);
@@ -268,22 +270,22 @@ export default function ApiSpecificationsPage() {
     <div className="mx-auto min-w-0 max-w-[90rem] space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">API specifications</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{t("API specifications")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Compare the routes and authentication in a contract with the handlers in a source scan.
+            {t("Compare the routes and authentication in a contract with the handlers in a source scan.")}
           </p>
         </div>
         <Link
           href="/endpoints"
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
         >
-          Endpoint inventory <ArrowUpRight aria-hidden className="size-4" />
+          {t("Endpoint inventory")} <ArrowUpRight aria-hidden className="size-4" />
         </Link>
       </header>
       <div className="workbench-panel">
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:px-5">
           <label className="min-w-0">
-            <span className="mb-1.5 block text-xs font-medium">Scan snapshot</span>
+            <span className="mb-1.5 block text-xs font-medium">{t("Scan snapshot")}</span>
             <select
               id="spec-scan"
               className={fieldClass}
@@ -294,7 +296,7 @@ export default function ApiSpecificationsPage() {
                 setRepositoryId(null);
               }}
             >
-              <option value="">Select a scan…</option>
+              <option value="">{t("Select a scan…")}</option>
               {olderScan && (
                 <option value={scanId}>
                   {lastScope
@@ -313,7 +315,7 @@ export default function ApiSpecificationsPage() {
             </select>
           </label>
           <label className="min-w-0">
-            <span className="mb-1.5 block text-xs font-medium">Repository scope</span>
+            <span className="mb-1.5 block text-xs font-medium">{t("Repository scope")}</span>
             <select
               id="spec-repository"
               className={fieldClass}
@@ -324,7 +326,7 @@ export default function ApiSpecificationsPage() {
                 setRepositoryId(event.target.value === "__choose__" ? null : event.target.value);
               }}
             >
-              <option value="__choose__">Select a repository…</option>
+              <option value="__choose__">{t("Select a repository…")}</option>
               {lastScope?.repositoryIds.map((id) => (
                 <option key={id} value={id}>
                   {id || "Default repository"}
@@ -352,7 +354,7 @@ export default function ApiSpecificationsPage() {
         <div id="spec-documents" hidden={!expanded}>
           <div className="grid gap-5 border-t p-4 sm:p-5 lg:grid-cols-2 lg:gap-8">
             <form
-              aria-label="Preview specification"
+              aria-label={t("Preview specification")}
               className="min-w-0 space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -377,7 +379,7 @@ export default function ApiSpecificationsPage() {
               {mode === "file" ? (
                 <div key="file">
                   <label htmlFor="spec-file" className="mb-2 block text-xs font-medium">
-                    Specification file
+                    {t("Specification file")}
                   </label>
                   <input
                     id="spec-file"
@@ -391,13 +393,13 @@ export default function ApiSpecificationsPage() {
                     }}
                   />
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Swagger 2.0 and OpenAPI 3.0–3.2 · JSON or YAML · 2 MiB limit
+                    {t("Swagger 2.0 and OpenAPI 3.0–3.2 · JSON or YAML · 2 MiB limit")}
                   </p>
                 </div>
               ) : (
                 <div key="url" className="space-y-2">
                   <label htmlFor="spec-url" className="block text-xs font-medium">
-                    Raw specification URL
+                    {t("Raw specification URL")}
                   </label>
                   <input
                     id="spec-url"
@@ -424,11 +426,10 @@ export default function ApiSpecificationsPage() {
                         setAuthorized(event.target.checked);
                       }}
                     />
-                    I am authorized to retrieve this specification.
+                    {t("I am authorized to retrieve this specification.")}
                   </label>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Preview and save each fetch the public HTTPS document once. Upload a file for a private
-                    specification.
+                    {t("Preview and save each fetch the public HTTPS document once. Upload a file for a private specification.")}
                   </p>
                 </div>
               )}
@@ -438,14 +439,14 @@ export default function ApiSpecificationsPage() {
                 className="min-h-11"
                 disabled={!canPreview || !!pending}
               >
-                {pending === "preview" ? "Loading preview…" : "Preview specification"}
+                {pending === "preview" ? "Loading preview…" : t("Preview specification")}
               </Button>
             </form>
             <section className="min-w-0 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-              <h2 className="text-sm font-semibold">Saved specifications</h2>
+              <h2 className="text-sm font-semibold">{t("Saved specifications")}</h2>
               {historyFailed && (
                 <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <span>Couldn’t load specifications for this scope.</span>
+                  <span>{t("Couldn’t load specifications for this scope.")}</span>
                   <Button
                     variant="outline"
                     className="min-h-11"
@@ -454,7 +455,7 @@ export default function ApiSpecificationsPage() {
                       setRevision((n) => n + 1);
                     }}
                   >
-                    Retry
+                    {t("Retry")}
                   </Button>
                 </div>
               )}
@@ -516,7 +517,7 @@ export default function ApiSpecificationsPage() {
       )}
       {pending === "read" && (
         <p role="status" className="text-sm text-muted-foreground">
-          Opening saved specification…
+          {t("Opening saved specification…")}
         </p>
       )}
       {inspection && (
@@ -552,7 +553,7 @@ export default function ApiSpecificationsPage() {
                 )}
                 <Button variant="outline" className="min-h-11" onClick={download}>
                   <Download aria-hidden />
-                  Export review
+                  {t("Export review")}
                 </Button>
               </div>
             </div>
@@ -584,7 +585,7 @@ export default function ApiSpecificationsPage() {
           />
           <details className="border-t">
             <summary className="min-h-11 cursor-pointer py-3 text-xs font-medium">
-              Document provenance
+              {t("Document provenance")}
             </summary>
             <p className="break-all font-mono text-xs text-muted-foreground">
               SHA-256 {inspection.contract.digest}
@@ -602,7 +603,7 @@ export default function ApiSpecificationsPage() {
                   setAuthorized(false);
                 }}
               >
-                Prepare URL refresh
+                {t("Prepare URL refresh")}
               </Button>
             )}
           </details>

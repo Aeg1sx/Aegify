@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/components/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -21,10 +24,11 @@ const severityConfig: Record<string, { color: string; label: string }> = {
 };
 
 export function SeverityBadge({ severity }: { severity: string }) {
+  const { t } = useI18n();
   const config = Object.hasOwn(severityConfig, severity) ? severityConfig[severity] : { color: "text-muted-foreground", label: severity || "Unclassified" };
   return (
     <Badge variant="outline" className={cn("rounded-sm text-xs font-medium", config.color)}>
-      {config.label}
+      {Object.hasOwn(severityConfig, severity) || !severity ? t(config.label) : severity}
     </Badge>
   );
 }

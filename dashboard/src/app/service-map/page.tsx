@@ -1,3 +1,4 @@
+import { getTranslator } from "@/lib/i18n-server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Waypoints } from "lucide-react";
@@ -11,6 +12,7 @@ import styles from "./topology.module.css";
 type Inputs = Promise<{ scanId?: string; page?: string }>;
 
 export default async function ServiceMapPage({ searchParams }: { searchParams: Inputs }) {
+  const { t } = await getTranslator();
   const access = await requireAccess();
   if (access instanceof Response) redirect("/auth/signin");
   const params = await searchParams;
@@ -31,17 +33,17 @@ export default async function ServiceMapPage({ searchParams }: { searchParams: I
   const counts = scan ? await prisma.finding.groupBy({ by: ["repositoryId"], where: { scanId: scan.id }, _count: true }) : [];
   const options = scan && !scans.some(item => item.id === scan.id) ? [scan, ...scans] : scans;
   return <div className={styles.workspace}>
-    <header className={styles.pageHeading}><div><h1>Service map</h1>
-      <p>Gateway routes and their upstream repositories</p></div>
-      {scan && <Link className={styles.textLink} href={"/scans/" + scan.id}>Open scan record ↗</Link>}
+    <header className={styles.pageHeading}><div><h1>{t("Service map")}</h1>
+      <p>{t("Gateway routes and their upstream repositories")}</p></div>
+      {scan && <Link className={styles.textLink} href={"/scans/" + scan.id}>{t("Open scan record ↗")}</Link>}
     </header>
-    {!scan ? <section className={styles.empty}><Waypoints aria-hidden /><h2>No gateway scans yet</h2>
-      <p>Scan a workspace with a Spring Cloud Gateway or Kong configuration to map its routes.</p><Link href="/projects">Open projects</Link></section> : <>
+    {!scan ? <section className={styles.empty}><Waypoints aria-hidden /><h2>{t("No gateway scans yet")}</h2>
+      <p>{t("Scan a workspace with a Spring Cloud Gateway or Kong configuration to map its routes.")}</p><Link href="/projects">{t("Open projects")}</Link></section> : <>
       <div className={styles.switcher}><form action="/service-map">
-        <label htmlFor="map-scan">Scan</label><select id="map-scan" name="scanId" defaultValue={scan.id}>
-          {options.map(s => <option key={s.id} value={s.id}>{s.repository || s.project?.name || "Workspace"} — {s.createdAt.toISOString().slice(0, 16).replace("T", " ")} UTC · {s.id.slice(-6)}</option>)}
-        </select><input type="hidden" name="page" value={page}/><button>Open</button></form>
-        {total > 20 && <nav aria-label="Gateway scan pages">{page > 1 && <Link href={"/service-map?page=" + (page - 1)}>Newer</Link>}<span>Page {page} of {Math.ceil(total / 20)}</span>{page * 20 < total && <Link href={"/service-map?page=" + (page + 1)}>Older</Link>}</nav>}
+        <label htmlFor="map-scan">{t("Scan")}</label><select id="map-scan" name="scanId" defaultValue={scan.id}>
+          {options.map(s => <option key={s.id} value={s.id}>{s.repository || s.project?.name || t("Workspace")} — {s.createdAt.toISOString().slice(0, 16).replace("T", " ")} UTC · {s.id.slice(-6)}</option>)}
+        </select><input type="hidden" name="page" value={page}/><button>{t("Open")}</button></form>
+        {total > 20 && <nav aria-label={t("Gateway scan pages")}>{page > 1 && <Link href={"/service-map?page=" + (page - 1)}>{t("Newer")}</Link>}<span>{t("Page {page} of {pages}", { page, pages: Math.ceil(total / 20) })}</span>{page * 20 < total && <Link href={"/service-map?page=" + (page + 1)}>{t("Older")}</Link>}</nav>}
       </div>
       <ServiceTopology key={scan.id} scanId={scan.id} inventory={storedGatewayReview(scan.gatewayInventory)}
         coverage={scan.repositoryCoverage} counts={Object.fromEntries(counts.map(row => [row.repositoryId, row._count]))} />

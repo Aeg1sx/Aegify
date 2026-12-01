@@ -1,5 +1,7 @@
 "use client";
 
+import { dateFormatter } from "@/lib/i18n";
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -48,8 +50,8 @@ interface ScanList {
   total: number;
 }
 
-const date = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const dateFormat = dateFormatter({ year: "numeric", month: "short", day: "numeric" });
+const timeFormat = dateFormatter({ hour: "numeric", minute: "2-digit" });
 const severityOrder = ["critical", "high", "medium", "low"];
 const scanStates = new Map<string, [LucideIcon, string]>([
   ["completed", [Check, "text-primary"]],
@@ -85,24 +87,26 @@ function ScanIdentity({ scan }: { scan: Scan }) {
 }
 
 function RecordedAt({ scan }: { scan: Scan }) {
+  const { locale } = useI18n();
   const value = new Date(scan.createdAt);
   return (
     <time
       dateTime={scan.createdAt}
       className="inline-flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground @3xl/history:flex-col"
     >
-      <span>{date.format(value)}</span>
-      <span>{time.format(value)}</span>
+      <span>{dateFormat[locale].format(value)}</span>
+      <span>{timeFormat[locale].format(value)}</span>
     </time>
   );
 }
 
 function ResultCounts({ scan }: { scan: Scan }) {
+  const { locale, t } = useI18n();
   const inProgress = scan.status === "pending" || scan.status === "running" || scan.status === "queued";
   if (!scan.findingsCount && (inProgress || scan.status === "failed" || scan.status === "cancelled")) {
     return (
       <span className="text-xs text-muted-foreground">
-        {inProgress ? "Awaiting results" : "No results recorded"}
+        {inProgress ? t("Awaiting results") : t("No results recorded")}
       </span>
     );
   }
@@ -112,14 +116,14 @@ function ResultCounts({ scan }: { scan: Scan }) {
   return (
     <div className="min-w-0">
       <span className="font-mono text-sm font-medium tabular-nums">
-        {scan.findingsCount.toLocaleString()}
+        {scan.findingsCount.toLocaleString(locale)}
       </span>
       <span className="ml-1 text-xs text-muted-foreground @3xl/history:sr-only">
-        {scan.findingsCount === 1 ? "finding" : "findings"}
+        {scan.findingsCount === 1 ? t("finding") : t("findings")}
       </span>
       {inProgress && <span className="ml-1 text-xs text-muted-foreground">so far</span>}
       {levels.length > 0 && (
-        <ul aria-label="Severity counts" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <ul aria-label={t("Severity counts")} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {levels.map((level) => (
             <li key={level} className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span
@@ -143,21 +147,22 @@ function ResultCounts({ scan }: { scan: Scan }) {
 }
 
 function ScanState({ scan }: { scan: Scan }) {
+  const { locale, t } = useI18n();
   const name = scan.status;
   const [Icon, color] = scanStates.get(name) ?? [Clock3, "text-muted-foreground"];
   return (
     <div className="min-w-0">
       <span className="inline-flex items-center gap-1.5 text-sm font-medium capitalize">
         <Icon aria-hidden className={"size-3.5 shrink-0 " + color} />
-        {name || "Unknown"}
+        {name || t("Unknown")}
       </span>
-      {name === "partial" && <span className="block text-xs text-muted-foreground">Incomplete coverage</span>}
+      {name === "partial" && <span className="block text-xs text-muted-foreground">{t("Incomplete coverage")}</span>}
       {name === "running" ? (
         <RunningScan scan={scan} />
       ) : (
         (name === "completed" || name === "partial" || scan.filesScanned > 0 || scan.duration > 0) && (
           <span className="mt-0.5 block text-xs text-muted-foreground">
-            {scan.filesScanned.toLocaleString()} {scan.filesScanned === 1 ? "file" : "files"} ·{" "}
+            {scan.filesScanned.toLocaleString(locale)} {scan.filesScanned === 1 ? t("file") : t("files")} ·{" "}
             {scan.duration.toFixed(1)} s
           </span>
         )
@@ -167,13 +172,14 @@ function ScanState({ scan }: { scan: Scan }) {
 }
 
 function RunningScan({ scan }: { scan: Scan }) {
+  const { t } = useI18n();
   const scale = scan.scanType === "repo-ai-candidate" ? 1 : 100;
   const percent = Math.round(Math.max(0, Math.min(100, scan.progressPercent * scale)));
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       {scan.progressMessage && <span className="basis-full break-words">{scan.progressMessage}</span>}
       <progress
-        aria-label="Scan progress"
+        aria-label={t("Scan progress")}
         value={percent}
         max={100}
         className="h-1.5 w-20 appearance-none overflow-hidden rounded-sm border-0 bg-muted accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
@@ -181,7 +187,7 @@ function RunningScan({ scan }: { scan: Scan }) {
       <span className="font-mono text-xs">{percent}%</span>
       {scan.progressEta != null && scan.progressEta > 0 && (
         <span className="text-xs text-muted-foreground">
-          ETA {Math.floor(scan.progressEta / 60)}m {Math.floor(scan.progressEta % 60)}s
+          {t("ETA")} {Math.floor(scan.progressEta / 60)}m {Math.floor(scan.progressEta % 60)}s
         </span>
       )}
     </div>
@@ -189,6 +195,7 @@ function RunningScan({ scan }: { scan: Scan }) {
 }
 
 export default function ScansPage() {
+  const { locale, t } = useI18n();
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<ScanList | null>(null);
   const [error, setError] = useState(false);
@@ -245,16 +252,16 @@ export default function ScansPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="workbench-title">Scan history</h1>
+          <h1 className="workbench-title">{t("Scan history")}</h1>
           {current && (
             <p className="mt-1.5 text-sm text-muted-foreground">
-              {current.total.toLocaleString()} recorded {current.total === 1 ? "run" : "runs"}
+              {current.total.toLocaleString(locale)} recorded {current.total === 1 ? t("run") : t("runs")}
             </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            Auto-refresh
+            {t("Auto-refresh")}
             <select
               className="workbench-select min-h-11 text-sm text-foreground"
               value={intervalMs}
@@ -282,32 +289,32 @@ export default function ScansPage() {
             onClick={() => setAttempt((value) => value + 1)}
           >
             <RefreshCw aria-hidden />
-            Refresh
+            {t("Refresh")}
           </Button>
         </div>
       </header>
       {error ? (
         <p role="alert" className="workbench-panel p-5 text-sm">
-          Couldn’t load scan history. Use Refresh to try again.
+          {t("Couldn’t load scan history. Use Refresh to try again.")}
         </p>
       ) : !current ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading scan history…
+          {t("Loading scan history…")}
         </p>
       ) : current.total === 0 ? (
         <section className="workbench-panel p-5">
-          <h2 className="font-semibold">No scans yet</h2>
+          <h2 className="font-semibold">{t("No scans yet")}</h2>
           <Link
             href="/upload"
             className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline"
           >
-            Import a SARIF file <ArrowRight aria-hidden className="size-4" />
+            {t("Import a SARIF file")} <ArrowRight aria-hidden className="size-4" />
           </Link>
         </section>
       ) : (
-        <section aria-label="Scan history" className="@container/history min-w-0 border-y">
+        <section aria-label={t("Scan history")} className="@container/history min-w-0 border-y">
           <table className="hidden w-full table-fixed border-collapse text-left @3xl/history:table">
-            <caption className="sr-only">Scan history, newest first</caption>
+            <caption className="sr-only">{t("Scan history, newest first")}</caption>
             <colgroup>
               <col className="w-[34%]" />
               <col className="w-[21%]" />
@@ -342,7 +349,7 @@ export default function ScansPage() {
               ))}
             </tbody>
           </table>
-          <ul aria-label="Recorded runs" className="divide-y @3xl/history:hidden">
+          <ul aria-label={t("Recorded runs")} className="divide-y @3xl/history:hidden">
             {current.scans.map((scan) => (
               <li key={scan.id} className="min-w-0 space-y-2.5 py-4">
                 <ScanIdentity scan={scan} />
@@ -356,17 +363,17 @@ export default function ScansPage() {
           </ul>
           {pages > 1 && (
             <nav
-              aria-label="Scan history pages"
+              aria-label={t("Scan history pages")}
               className="flex items-center justify-between gap-2 border-t px-5 py-3 text-sm"
             >
               <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
-                Previous
+                {t("Previous")}
               </Button>
               <span>
                 {page} / {pages}
               </span>
               <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-                Next
+                {t("Next")}
               </Button>
             </nav>
           )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, CircleAlert, FileUp } from "lucide-react";
@@ -27,6 +28,7 @@ const uploadCommand = String.raw`aegify upload results.sarif \
   --dashboard-url https://your-dashboard.example`;
 
 export default function UploadPage() {
+  const { t } = useI18n();
   const [dragging, setDragging] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -103,20 +105,20 @@ export default function UploadPage() {
   return (
     <div className="max-w-6xl">
       <header className="border-b border-border pb-5">
-        <h1 className="workbench-title">Import scan</h1>
+        <h1 className="workbench-title">{t("Import scan")}</h1>
       </header>
       <div className="grid gap-x-12 gap-y-8 pt-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">
-          <label htmlFor="import-project" className="block text-lg font-semibold">Destination project</label>
+          <label htmlFor="import-project" className="block text-lg font-semibold">{t("Destination project")}</label>
           <select id="import-project" className="mt-3 block h-11 w-full rounded-md border border-input bg-card px-3 text-sm" disabled={projectState !== "ready" || !projects.length || uploading} value={projectId} onChange={(event) => { setProjectId(event.target.value); setResult(null); }}>
-            <option value="">{projectState === "loading" ? "Loading projects…" : "Select a project"}</option>
+            <option value="">{projectState === "loading" ? t("Loading projects…") : t("Select a project")}</option>
             {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          {projectState === "ready" && !projects.length && <p className="mt-2 text-sm text-muted-foreground">Ask a project administrator for maintainer access, or create a project as a workspace administrator.</p>}
-          {projectState === "error" && <div role="alert" className="mt-2 flex items-center gap-3 text-sm">Couldn’t load projects.<Button type="button" variant="outline" onClick={() => { setProjectState("loading"); setAttempt((value) => value + 1); }}>Retry</Button></div>}
+          {projectState === "ready" && !projects.length && <p className="mt-2 text-sm text-muted-foreground">{t("Ask a project administrator for maintainer access, or create a project as a workspace administrator.")}</p>}
+          {projectState === "error" && <div role="alert" className="mt-2 flex items-center gap-3 text-sm">{t("Couldn’t load projects.")}<Button type="button" variant="outline" onClick={() => { setProjectState("loading"); setAttempt((value) => value + 1); }}>{t("Retry")}</Button></div>}
 
           <section aria-labelledby="report-title" className="mt-7">
-            <h2 id="report-title" className="text-lg font-semibold">SARIF report</h2>
+            <h2 id="report-title" className="text-lg font-semibold">{t("SARIF report")}</h2>
             <div className={"mt-3 flex flex-wrap items-center justify-between gap-4 border-y px-4 py-4 " + (dragging ? "border-primary bg-accent outline-2 outline-primary" : "border-border bg-muted/50")}
               onDragOver={(event) => { event.preventDefault(); setDragging(Boolean(project) && !uploading); }}
               onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
@@ -127,11 +129,11 @@ export default function UploadPage() {
                 if (file) void importFile(file);
               }}>
               <div id="file-help" className="min-w-0 text-sm">
-                <p className="font-medium">{dragging ? "Drop to import" : project ? "Choose a file or drop it here to import." : "Select a project to enable file import."}</p>
-                <p className="mt-1 text-muted-foreground">.sarif or .json · up to 100 MB</p>
+                <p className="font-medium">{dragging ? t("Drop to import") : project ? t("Choose a file or drop it here to import.") : t("Select a project to enable file import.")}</p>
+                <p className="mt-1 text-muted-foreground">{t(".sarif or .json · up to 100 MB")}</p>
               </div>
               <label className="relative inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-disabled:opacity-50">
-                <FileUp aria-hidden className="size-4" />Choose file
+                <FileUp aria-hidden className="size-4" />{t("Choose file")}
                 <input type="file" accept=".sarif,.json" disabled={uploading || !project} aria-describedby="file-help" onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
@@ -141,30 +143,30 @@ export default function UploadPage() {
             </div>
           </section>
 
-          {result && <section className="mt-5 min-w-0 border-l-2 border-input pl-4 text-sm" aria-label="Import result">
+          {result && <section className="mt-5 min-w-0 border-l-2 border-input pl-4 text-sm" aria-label={t("Import result")}>
             {result.state === "error" ? <div role="alert">
-              <p className="flex items-center gap-2 font-semibold"><CircleAlert aria-hidden className="size-4 shrink-0 text-destructive" />{result.checkHistory ? "Import status unknown" : "Couldn’t import report"}</p>
+              <p className="flex items-center gap-2 font-semibold"><CircleAlert aria-hidden className="size-4 shrink-0 text-destructive" />{result.checkHistory ? t("Import status unknown") : t("Couldn’t import report")}</p>
               <p className="mt-1 font-mono text-xs [overflow-wrap:anywhere]">{result.filename}</p>
               <p className="mt-2 text-muted-foreground">{result.message}</p>
-              {result.checkHistory && <Link href="/scans" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Open scan history</Link>}
+              {result.checkHistory && <Link href="/scans" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{t("Open scan history")}</Link>}
             </div> : result.state === "importing" ? <p role="status" className="[overflow-wrap:anywhere]">Importing <strong>{result.filename}</strong> into {project?.name}…</p> : <>
               <div role="status">
-                <p className="flex items-center gap-2 font-semibold"><Check aria-hidden className="size-4 text-primary" />Report imported</p>
+                <p className="flex items-center gap-2 font-semibold"><Check aria-hidden className="size-4 text-primary" />{t("Report imported")}</p>
                 <p className="mt-1 font-mono text-xs [overflow-wrap:anywhere]">{result.filename}</p>
                 <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1.5">
-                  <dt className="text-muted-foreground">Project</dt><dd className="font-medium [overflow-wrap:anywhere]">{project?.name}</dd>
-                  <dt className="text-muted-foreground">Scan status</dt>
+                  <dt className="text-muted-foreground">{t("Project")}</dt><dd className="font-medium [overflow-wrap:anywhere]">{project?.name}</dd>
+                  <dt className="text-muted-foreground">{t("Scan status")}</dt>
                   <dd className="flex items-center gap-1.5">
                     {result.receipt.status !== "completed" && <CircleAlert aria-hidden className={"size-3.5 shrink-0 " + (result.receipt.status === "partial" ? "text-[var(--severity-medium)]" : "text-destructive")} />}
                     {scanStatus[result.receipt.status]}
                   </dd>
-                  <dt className="text-muted-foreground">Findings</dt><dd className="tabular-nums">{result.receipt.findingsCount}</dd>
+                  <dt className="text-muted-foreground">{t("Findings")}</dt><dd className="tabular-nums">{result.receipt.findingsCount}</dd>
                 </dl>
               </div>
-              {gateway && <section aria-label="Gateway routes" className="my-3 border-y border-border py-3">
+              {gateway && <section aria-label={t("Gateway routes")} className="my-3 border-y border-border py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <h3 className="font-semibold">Gateway routes</h3>
-                  {gateway.inputStatus === "partial" && <span className="text-xs text-muted-foreground">Partial gateway input</span>}
+                  <h3 className="font-semibold">{t("Gateway routes")}</h3>
+                  {gateway.inputStatus === "partial" && <span className="text-xs text-muted-foreground">{t("Partial gateway input")}</span>}
                 </div>
                 <ul className="my-2 grid grid-cols-3 gap-2">
                   {([["Resolved", gateway.resolved], ["Ambiguous", gateway.ambiguous], ["Unresolved", gateway.unresolved]] as const).map(([label, count]) => (
@@ -175,30 +177,30 @@ export default function UploadPage() {
                   ))}
                 </ul>
                 <Link href={"/scans/" + encodeURIComponent(result.receipt.scanId) + "#gateway-inventory"} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4">
-                  Review gateway routes <ArrowRight aria-hidden className="size-4" />
+                  {t("Review gateway routes")} <ArrowRight aria-hidden className="size-4" />
                 </Link>
               </section>}
-              <Link href={"/scans/" + encodeURIComponent(result.receipt.scanId)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4">Open scan <ArrowRight aria-hidden className="size-4" /></Link>
+              <Link href={"/scans/" + encodeURIComponent(result.receipt.scanId)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4">{t("Open scan")} <ArrowRight aria-hidden className="size-4" /></Link>
             </>}
           </section>}
         </div>
 
-        <aside className="min-w-0 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7" aria-label="Command line import">
+        <aside className="min-w-0 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7" aria-label={t("Command line import")}>
           <details open>
-            <summary className="min-h-11 cursor-pointer text-sm font-semibold">Scan and import from the CLI</summary>
+            <summary className="min-h-11 cursor-pointer text-sm font-semibold">{t("Scan and import from the CLI")}</summary>
             <Tabs defaultValue="repository" className="min-w-0">
-              <TabsList aria-label="Scan source" className="min-h-12">
-                <TabsTrigger value="repository" className="min-h-11 text-foreground">Repository</TabsTrigger>
-                <TabsTrigger value="workspace" className="min-h-11 text-foreground">Workspace</TabsTrigger>
+              <TabsList aria-label={t("Scan source")} className="min-h-12">
+                <TabsTrigger value="repository" className="min-h-11 text-foreground">{t("Repository")}</TabsTrigger>
+                <TabsTrigger value="workspace" className="min-h-11 text-foreground">{t("Workspace")}</TabsTrigger>
               </TabsList>
               <TabsContent value="repository">
-                <p className="mb-2 text-sm text-muted-foreground">Generate a SARIF report in your repository.</p>
+                <p className="mb-2 text-sm text-muted-foreground">{t("Generate a SARIF report in your repository.")}</p>
                 <pre className={commandClass}><code>{scanCommand}</code></pre>
               </TabsContent>
               <TabsContent value="workspace">
-                <p className="mb-2 text-sm text-muted-foreground">List local folders and pinned GitHub, GitLab, Bitbucket or Azure Repos sources in your manifest. Use a new preparation directory for each scan.</p>
+                <p className="mb-2 text-sm text-muted-foreground">{t("List local folders and pinned GitHub, GitLab, Bitbucket or Azure Repos sources in your manifest. Use a new preparation directory for each scan.")}</p>
                 <pre className={commandClass}><code>{workspaceCommand}</code></pre>
-                <a href="https://github.com/Aeg1sx/Aegify/blob/main/scanner/examples/provider-workspace/workspace.yml" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">View example manifest</a>
+                <a href="https://github.com/Aeg1sx/Aegify/blob/main/scanner/examples/provider-workspace/workspace.yml" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">{t("View example manifest")}</a>
               </TabsContent>
             </Tabs>
             <p className="mt-4 mb-2 text-sm text-muted-foreground">Set <code>AEGIFY_UPLOAD_TOKEN</code> to a project token, then use your dashboard URL.</p>

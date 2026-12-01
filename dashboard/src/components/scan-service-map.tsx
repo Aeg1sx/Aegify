@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useState } from "react";
 import Link from "next/link";
 import { GatewayRouteCoordinates } from "@/components/gateway-route-coordinates";
@@ -26,6 +27,7 @@ export function ScanServiceMap({ scanId, review, coverage }: {
   review?: GatewayReview | null;
   coverage: RepositoryCoverage[];
 }) {
+  const { locale, t } = useI18n();
   // One configuration and a bounded set of routes keep large workspaces keyboard-navigable.
   const [fileIndex, setFileIndex] = useState(() => Math.max(0, review?.files.findIndex((file) => file.routes.length > 0) ?? 0));
   const [routeIndex, setRouteIndex] = useState(0);
@@ -48,16 +50,16 @@ export function ScanServiceMap({ scanId, review, coverage }: {
         <div className={styles.headingGroup}>
           <Network aria-hidden className={styles.headingIcon} />
           <div>
-            <h2 id="service-map-title">Service map</h2>
-            <p>{review ? `${review.fileCount.toLocaleString()} configuration ${review.fileCount === 1 ? "file" : "files"} · ${counts.toLocaleString()} route ${counts === 1 ? "declaration" : "declarations"}` : "Repository coverage"}</p>
+            <h2 id="service-map-title">{t("Service map")}</h2>
+            <p>{review ? t(review.fileCount === 1 ? "{count} configuration file" : "{count} configuration files", {count: review.fileCount.toLocaleString(locale)}) + " · " + t(counts === 1 ? "{count} route declaration" : "{count} route declarations", {count: counts.toLocaleString(locale)}) : t("Repository coverage")}</p>
           </div>
         </div>
-        {review ? <a href="#gateway-inventory" className={styles.link}>Gateway ownership <ArrowDownRight aria-hidden /></a> :
-          <a href="#repository-coverage" className={styles.link}>Coverage details <ArrowDownRight aria-hidden /></a>}
+        {review ? <a href="#gateway-inventory" className={styles.link}>{t("Gateway ownership")} <ArrowDownRight aria-hidden /></a> :
+          <a href="#repository-coverage" className={styles.link}>{t("Coverage details")} <ArrowDownRight aria-hidden /></a>}
       </header>
 
       {review && review.files.length > 1 && <div className={styles.controls}>
-        <label htmlFor="service-map-file">Configuration</label>
+        <label htmlFor="service-map-file">{t("Configuration")}</label>
         <select id="service-map-file" value={fileIndex}
           onChange={(event) => { setFileIndex(Number(event.target.value)); setRouteIndex(0); }}>
           {review.files.map((item, index) => <option key={index} value={index}>
@@ -67,17 +69,17 @@ export function ScanServiceMap({ scanId, review, coverage }: {
       </div>}
 
       {file && route && StatusIcon ? <>
-        <div className={styles.canvas} role="group" aria-label="Gateway configuration, declared routes and upstream repositories">
-          <div className={styles.columnLabels} aria-hidden><span>Gateway configuration</span><span>Declared route</span><span>Upstream repository</span></div>
+        <div className={styles.canvas} role="group" aria-label={t("Gateway configuration, declared routes and upstream repositories")}>
+          <div className={styles.columnLabels} aria-hidden><span>{t("Gateway configuration")}</span><span>{t("Declared route")}</span><span>{t("Upstream repository")}</span></div>
           <div className={styles.diagram}>
             <div className={styles.gatewayNode}>
               <span className={styles.nodeIcon}><Network aria-hidden /></span>
-              <div><span className={styles.kind}>{frameworks.size === 1 ? framework(route.schema) : "Gateway configuration"}</span>
+              <div><span className={styles.kind}>{frameworks.size === 1 ? framework(route.schema) : t("Gateway configuration")}</span>
                 <strong title={file.path}>{fileName}</strong>
                 {file.repositoryId && <small>{file.repositoryId}</small>}
               </div>
             </div>
-            <ol className={styles.routeColumn} aria-label="Routes in this configuration">
+            <ol className={styles.routeColumn} aria-label={t("Routes in this configuration")}>
               {file.routes.slice(first, first + pageSize).map((item, offset) => {
                 const index = first + offset;
                 const resolved = item.status === "resolved" && item.owners.length === 1;
@@ -85,50 +87,50 @@ export function ScanServiceMap({ scanId, review, coverage }: {
                   <button type="button" className={styles.routeNode} aria-pressed={routeIndex === index}
                     aria-controls="service-map-evidence" onClick={() => setRouteIndex(index)}>
                     <Route aria-hidden />
-                    <span><strong>{routeLabel(item)}</strong><small>Line {item.line}</small></span>
+                    <span><strong>{routeLabel(item)}</strong><small>{t("Line")} {item.line}</small></span>
                   </button>
                   {resolved ? <Link prefetch={false} href={scanFindingsHref(scanId, item.owners[0])}
-                    className={styles.ownerNode} aria-label={`Review scan findings for ${item.owners[0]}`}>
-                    <FolderGit2 aria-hidden /><span><span className={styles.kind}>Repository</span><strong>{item.owners[0]}</strong></span>
+                    className={styles.ownerNode} aria-label={t("Review scan findings for {repository}", {repository: item.owners[0]})}>
+                    <FolderGit2 aria-hidden /><span><span className={styles.kind}>{t("Repository")}</span><strong>{item.owners[0]}</strong></span>
                     <ArrowUpRight aria-hidden className={styles.external} />
                   </Link> :
                   <span className={styles.openOwner}>
                     {item.status === "ambiguous" ? <CircleHelp aria-hidden /> : <Unplug aria-hidden />}
-                    {item.status === "ambiguous" ? item.owners.length ? `${item.owners.length} candidate owners` : "Ambiguous owner" : "Unresolved owner"}
+                    {item.status === "ambiguous" ? item.owners.length ? t("{count} candidate owners", {count: item.owners.length}) : t("Ambiguous owner") : t("Unresolved owner")}
                   </span>}
                 </li>;
               })}
             </ol>
           </div>
-          {total > pageSize && <nav aria-label="Service map route pages" className={styles.pager}>
-            <span aria-live="polite">Routes {first + 1}–{Math.min(first + pageSize, total)} of {total}</span>
-            <button type="button" aria-label="Previous routes" disabled={first === 0} onClick={() => setRouteIndex(first - pageSize)}><ChevronLeft aria-hidden /></button>
-            <button type="button" aria-label="Next routes" disabled={first + pageSize >= total} onClick={() => setRouteIndex(first + pageSize)}><ChevronRight aria-hidden /></button>
+          {total > pageSize && <nav aria-label={t("Service map route pages")} className={styles.pager}>
+            <span aria-live="polite">{t("Routes")} {t("{first}–{last} of {total}", {first: first + 1, last: Math.min(first + pageSize, total), total})}</span>
+            <button type="button" aria-label={t("Previous routes")} disabled={first === 0} onClick={() => setRouteIndex(first - pageSize)}><ChevronLeft aria-hidden /></button>
+            <button type="button" aria-label={t("Next routes")} disabled={first + pageSize >= total} onClick={() => setRouteIndex(first + pageSize)}><ChevronRight aria-hidden /></button>
           </nav>}
         </div>
         <div id="service-map-evidence" className={styles.evidence} aria-live="polite" aria-atomic="true">
-          <div><span className={styles.kind}>Selected route</span><strong>{routeLabel(route)}</strong>
+          <div><span className={styles.kind}>{t("Selected route")}</span><strong>{routeLabel(route)}</strong>
             <span className={styles.state}><StatusIcon aria-hidden /> {route.status}</span></div>
-          <div><span className={styles.kind}>Declaration</span><code>{file.path}:{route.line}</code>
-            <small>Document {route.document} · {route.schema}</small></div>
+          <div><span className={styles.kind}>{t("Declaration")}</span><code>{file.path}:{route.line}</code>
+            <small>{t("Document")} {route.document} · {route.schema}</small></div>
           <GatewayRouteCoordinates route={route} />
-          <div><span className={styles.kind}>Ownership evidence</span><span>{gatewayReasons[route.reason]}</span>
+          <div><span className={styles.kind}>{t("Ownership evidence")}</span><span>{t(gatewayReasons[route.reason])}</span>
             {route.owners.length > 1 && <RouteOwners route={route} scanId={scanId} />}
           </div>
         </div>
       </> : <div className={styles.empty}>
         <FileCode2 aria-hidden />
-        <div><strong>{file ? "No routes recorded for this configuration" : "No gateway routes recorded"}</strong>
-          <p>{file ? file.path : review ? "The imported inventory lists no configuration files." : "This scan includes repository coverage without gateway declarations."}</p>
-          {!file && coverage.length > 0 && <ul aria-label="Repositories in scan coverage">
+        <div><strong>{file ? t("No routes recorded for this configuration") : t("No gateway routes recorded")}</strong>
+          <p>{file ? file.path : review ? t("The imported inventory lists no configuration files.") : t("This scan includes repository coverage without gateway declarations.")}</p>
+          {!file && coverage.length > 0 && <ul aria-label={t("Repositories in scan coverage")}>
             {coverage.slice(0, coverageLimit).map((row) => <li key={row.repositoryId}><Link prefetch={false}
               href={scanFindingsHref(scanId, row.repositoryId)}><FolderGit2 aria-hidden />{row.repositoryId}</Link></li>)}
-            {coverage.length > coverageLimit && <li><a href="#repository-coverage">View all {coverage.length} repositories</a></li>}
+            {coverage.length > coverageLimit && <li><a href="#repository-coverage">{t("View all")} {coverage.length} {t("repositories")}</a></li>}
           </ul>}
         </div>
       </div>}
-      {partial && <p className={styles.notice}><CircleHelp aria-hidden /> Partial gateway input
-        {review.omittedFiles + review.omittedRoutes > 0 && ` · ${review.omittedFiles} files and ${review.omittedRoutes} declarations omitted`}</p>}
+      {partial && <p className={styles.notice}><CircleHelp aria-hidden /> {t("Partial gateway input")}
+        {review.omittedFiles + review.omittedRoutes > 0 && " · " + t("{files} files and {routes} declarations omitted", {files: review.omittedFiles, routes: review.omittedRoutes})}</p>}
     </section>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { ArrowRight, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { WorkspaceBrand } from "@/components/workspace-brand";
 import { passwordError, safeAuthReturn } from "@/lib/auth-policy";
 
@@ -18,6 +20,7 @@ const TITLES: Record<Mode, [string, string]> = {
   "reset-password": ["Set a new passphrase", "Changing your password signs you out of all existing sessions."],
 };
 export function AuthPanel({ mode }: { mode: Mode }) {
+  const { t } = useI18n();
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -93,52 +96,52 @@ export function AuthPanel({ mode }: { mode: Mode }) {
   const providers = mode === "signin" && config?.policyConfigured ? config.methods.filter((method) => method.enabled) : [];
   const showBack = mode !== "signin" || (config?.email && config.policyConfigured);
   return <section className="mx-auto w-full max-w-[27rem] px-2 pb-10 pt-[clamp(2rem,12vh,7.5rem)] sm:px-0" aria-labelledby="access-title">
-      <div className="mb-8 border-b border-input pb-5"><WorkspaceBrand signIn /></div>
-      <h1 id="access-title" className="text-3xl font-semibold tracking-tight">{TITLES[mode][0]}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{TITLES[mode][1]}</p>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-2 border-b border-input pb-5"><WorkspaceBrand signIn /><LanguageSwitcher /></div>
+      <h1 id="access-title" className="text-3xl font-semibold tracking-tight">{t(TITLES[mode][0])}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(TITLES[mode][1])}</p>
       <div className="mt-7 space-y-5">
-        {loadError && <div role="alert" className="space-y-2 text-sm"><p>{loadError}</p><Button type="button" variant="outline" onClick={() => { setLoadError(""); setAttempt((value) => value + 1); }}>Retry</Button></div>}
-        {!config && !loadError && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading sign-in methods…</p>}
-        {config?.development && <p className="border-l-2 border-input pl-3 text-sm leading-relaxed text-muted-foreground">Local preview. Configure authentication to enable sign-in.</p>}
-        {config && !config.development && !config.policyConfigured && <p role="alert" className="text-xs text-destructive">Workspace access policy is not configured. Contact the workspace owner.</p>}
-        {error && <p role="alert" className="rounded-md border border-destructive/20 p-3 text-sm leading-6 text-destructive">{error}</p>}
-        {message && <div role="status" className="space-y-3 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-6"><Check className="h-5 w-5 text-emerald-600" /><p>{message}</p>{completion && <Link href="/auth/signin" className="block text-primary">Continue to sign in →</Link>}</div>}
+        {loadError && <div role="alert" className="space-y-2 text-sm"><p>{t(loadError)}</p><Button type="button" variant="outline" onClick={() => { setLoadError(""); setAttempt((value) => value + 1); }}>{t("Retry")}</Button></div>}
+        {!config && !loadError && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Loading sign-in methods…")}</p>}
+        {config?.development && <p className="border-l-2 border-input pl-3 text-sm leading-relaxed text-muted-foreground">{t("Local preview. Configure authentication to enable sign-in.")}</p>}
+        {config && !config.development && !config.policyConfigured && <p role="alert" className="text-xs text-destructive">{t("Workspace access policy is not configured. Contact the workspace owner.")}</p>}
+        {error && <p role="alert" className="rounded-md border border-destructive/20 p-3 text-sm leading-6 text-destructive">{t(error)}</p>}
+        {message && <div role="status" className="space-y-3 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-6"><Check className="h-5 w-5 text-emerald-600" /><p>{t(message)}</p>{completion && <Link href="/auth/signin" className="block text-primary">{t("Continue to sign in →")}</Link>}</div>}
         {available && (!completion || !message) && <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={busy || !available || (completion && !token)} className="min-w-0 space-y-4">
-            {mode === "signin" && <div><label htmlFor="identifier" className="auth-label">Username or email</label><input id="identifier" name="identifier" autoComplete="username" required maxLength={254} className="auth-input" /></div>}
+            {mode === "signin" && <div><label htmlFor="identifier" className="auth-label">{t("Username or email")}</label><input id="identifier" name="identifier" autoComplete="username" required maxLength={254} className="auth-input" /></div>}
             {mode === "activate" && <div>
-              <label htmlFor="username" className="auth-label">Username</label>
+              <label htmlFor="username" className="auth-label">{t("Username")}</label>
               <input id="username" name="username" autoComplete="username" required minLength={3} maxLength={32} aria-describedby="username-help" pattern="[a-zA-Z][a-zA-Z0-9._\-]{2,31}" className="auth-input" />
-              <p id="username-help" className="mt-2 text-xs text-muted-foreground">Start with a letter. Use 3–32 letters, numbers, dots, underscores or hyphens.</p>
+              <p id="username-help" className="mt-2 text-xs text-muted-foreground">{t("Start with a letter. Use 3–32 letters, numbers, dots, underscores or hyphens.")}</p>
             </div>}
             {!passwordMode && <div>
-              <label htmlFor="email" className="auth-label">Work email</label>
+              <label htmlFor="email" className="auth-label">{t("Work email")}</label>
               <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} className="auth-input" />
             </div>}
             {passwordMode && <div>
               <div className="mb-2 flex items-center justify-between gap-2 text-sm">
-                <label htmlFor="password" className="font-medium">{mode === "signin" ? "Password" : "New passphrase"}</label>
-                {mode === "signin" && config?.email && <Link href="/auth/forgot-password" className="text-primary hover:underline">Forgot password?</Link>}
+                <label htmlFor="password" className="font-medium">{mode === "signin" ? t("Password") : t("New passphrase")}</label>
+                {mode === "signin" && config?.email && <Link href="/auth/forgot-password" className="text-primary hover:underline">{t("Forgot password?")}</Link>}
               </div>
               <div className="relative"><input id="password" name="password" type={revealed ? "text" : "password"} autoComplete={mode === "signin" ? "current-password" : "new-password"} required minLength={completion ? 15 : undefined} maxLength={128} aria-describedby={completion ? "passphrase-help" : undefined} className="auth-input pr-12" />
-                <button type="button" onClick={() => setRevealed(!revealed)} aria-label={revealed ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground">{revealed ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}</button>
+                <button type="button" onClick={() => setRevealed(!revealed)} aria-label={revealed ? t("Hide password") : t("Show password")} className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground">{revealed ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}</button>
               </div>
-              {completion && <p id="passphrase-help" className="mt-2 text-xs text-muted-foreground">Use 15–128 characters.</p>}
+              {completion && <p id="passphrase-help" className="mt-2 text-xs text-muted-foreground">{t("Use 15–128 characters.")}</p>}
             </div>}
-            {completion && <div><label htmlFor="confirm" className="auth-label">Confirm passphrase</label><input id="confirm" name="confirm" type="password" autoComplete="new-password" required maxLength={128} className="auth-input" /></div>}
-            <Button type="submit" className="h-11 w-full">{busy && <Loader2 aria-hidden className="size-4 animate-spin" />}{mode === "signin" ? "Sign in" : mode === "activate" ? "Create account" : mode === "reset-password" ? "Update password" : mode === "forgot-password" ? "Send reset link" : "Send verification link"}</Button>
+            {completion && <div><label htmlFor="confirm" className="auth-label">{t("Confirm passphrase")}</label><input id="confirm" name="confirm" type="password" autoComplete="new-password" required maxLength={128} className="auth-input" /></div>}
+            <Button type="submit" className="h-11 w-full">{busy && <Loader2 aria-hidden className="size-4 animate-spin" />}{mode === "signin" ? t("Sign in") : mode === "activate" ? t("Create account") : mode === "reset-password" ? t("Update password") : mode === "forgot-password" ? t("Send reset link") : t("Send verification link")}</Button>
           </fieldset>
-          {completion && !token && !message && <p className="text-xs leading-6 text-muted-foreground">Open this page using the one-time link from your email. <Link href={mode === "activate" ? "/auth/request-access" : "/auth/forgot-password"} className="text-primary">Request a new link.</Link></p>}
+          {completion && !token && !message && <p className="text-xs leading-6 text-muted-foreground">{t("Open this page using the one-time link from your email.")} <Link href={mode === "activate" ? "/auth/request-access" : "/auth/forgot-password"} className="text-primary">{t("Request a new link.")}</Link></p>}
         </form>}
         {providers.length > 0 && <>
-          {available && <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>}
+          {available && <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />{t("or")}<span className="h-px flex-1 bg-border" /></div>}
           <div className="space-y-2">{providers.map((method) =>
             <Button type="button" key={method.id} variant={!available && providers.length === 1 ? "default" : "outline"} className="h-11 w-full justify-between px-4" disabled={busy} onClick={() => oauth(method.id)}>
-              Continue with {method.name}<ArrowRight aria-hidden className="size-4" />
+              {t("Continue with {provider}", { provider: method.name })}<ArrowRight aria-hidden className="size-4" />
             </Button>)}</div>
         </>}
-        {config?.policyConfigured && !config.development && !available && !providers.length && <p role="status" className="border-l-2 border-input pl-3 text-sm leading-relaxed text-muted-foreground">{mode === "signin" ? "Contact your workspace administrator to enable a sign-in method." : "Contact your workspace administrator for access to this account."}</p>}
+        {config?.policyConfigured && !config.development && !available && !providers.length && <p role="status" className="border-l-2 border-input pl-3 text-sm leading-relaxed text-muted-foreground">{mode === "signin" ? t("Contact your workspace administrator to enable a sign-in method.") : t("Contact your workspace administrator for access to this account.")}</p>}
       </div>
-      {showBack && <div className="mt-6 border-t pt-3"><Link href={mode === "signin" ? "/auth/request-access" : "/auth/signin"} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{mode === "signin" ? "Create a verified account" : "Back to sign in"}</Link></div>}
+      {showBack && <div className="mt-6 border-t pt-3"><Link href={mode === "signin" ? "/auth/request-access" : "/auth/signin"} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{mode === "signin" ? t("Create a verified account") : t("Back to sign in")}</Link></div>}
   </section>;
 }

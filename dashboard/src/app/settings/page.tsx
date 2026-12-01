@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/components/locale-provider";
 import { Fragment, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Eye, EyeOff, Check, AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ const FIELDS: Record<Exclude<Section, "security">, Field[]> = {
 interface Security { encryptionConfigured: boolean; authenticationConfigured: boolean; production: boolean; accessPolicyConfigured: boolean; localAuthentication: boolean; emailConfigured: boolean; authOrigin: string | null }
 interface Notice { ok: boolean; text: string }
 export default function SettingsPage() {
+  const { locale, t } = useI18n();
   const [saved, setSaved] = useState<SettingsView>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<Set<string>>(new Set());
@@ -133,14 +135,14 @@ export default function SettingsPage() {
     try {
       const response = await fetch("/api/settings/test-" + (section === "llm" ? "llm" : section), { method: "POST" });
       const data = await response.json();
-      const result = { ok: response.ok && data.success !== false, text: data.message || data.error || (response.ok ? "Connection test completed." : "Connection test failed."), time: new Date().toLocaleTimeString() };
+      const result = { ok: response.ok && data.success !== false, text: data.message || data.error || (response.ok ? "Connection test completed." : "Connection test failed."), time: new Date().toLocaleTimeString(locale) };
       setTests((current) => ({ ...current, [section]: result }));
-    } catch { setTests((current) => ({ ...current, [section]: { ok: false, text: "Connection request failed. No success has been recorded.", time: new Date().toLocaleTimeString() } })); }
+    } catch { setTests((current) => ({ ...current, [section]: { ok: false, text: "Connection request failed. No success has been recorded.", time: new Date().toLocaleTimeString(locale) } })); }
     finally { setBusy(false); }
   };
 
-  if (loading) return <p role="status" className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading settings…</p>;
-  if (loadError) return <div role="alert" className="workbench-panel p-6">{loadError}<Button className="ml-4" variant="outline" onClick={reload}>Retry</Button></div>;
+  if (loading) return <p role="status" className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Loading settings…")}</p>;
+  if (loadError) return <div role="alert" className="workbench-panel p-6">{loadError}<Button className="ml-4" variant="outline" onClick={reload}>{t("Retry")}</Button></div>;
   let resolvedEndpoint = "";
   try { if (providerProtocol(draft["llm.provider"]) && draft["llm.model"]) resolvedEndpoint = providerUrl(draft["llm.provider"], draft["llm.custom_endpoint"], draft["llm.model"]); } catch { resolvedEndpoint = "Complete the model and endpoint fields to preview the request URL."; }
   const active = SECTIONS.find((item) => item.id === section)!;
@@ -162,10 +164,10 @@ export default function SettingsPage() {
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   }
   return <div className="workspace-settings">
-    <header className="settings-heading"><h1 className="workbench-title">Workspace settings</h1>
-      {dirty && <span role="status">{Object.keys(changes).length} unsaved {Object.keys(changes).length === 1 ? "change" : "changes"}</span>}
+    <header className="settings-heading"><h1 className="workbench-title">{t("Workspace settings")}</h1>
+      {dirty && <span role="status">{Object.keys(changes).length} {t("unsaved")} {Object.keys(changes).length === 1 ? "change" : "changes"}</span>}
     </header>
-    <div className="settings-sections" role="tablist" aria-label="Settings sections">{SECTIONS.map((item, index) => {
+    <div className="settings-sections" role="tablist" aria-label={t("Settings sections")}>{SECTIONS.map((item, index) => {
         const count = item.id === "security" ? 0 : Object.keys(settingsChanges(draft, saved, removed, item.id)).length;
         return <button type="button" key={item.id} id={"section-" + item.id} role="tab" aria-controls="settings-panel" aria-selected={section === item.id}
           tabIndex={section === item.id ? 0 : -1} disabled={busy} onKeyDown={(event) => navigateSections(event, index)} onClick={() => selectSection(item.id)}>
@@ -175,7 +177,7 @@ export default function SettingsPage() {
     <div id="settings-panel" role="tabpanel" tabIndex={0} aria-labelledby={"section-" + section} className="settings-layout">
       <section className="min-w-0" aria-labelledby="settings-form-heading">
         <div className="settings-form-title"><h2 className="settings-subheading" id="settings-form-heading">{active.heading}</h2>
-          <a href="#saved-heading" className="settings-jump">{section === "security" ? "Credential storage" : "Saved connection"} <span aria-hidden>↓</span></a>
+          <a href="#saved-heading" className="settings-jump">{section === "security" ? t("Credential storage") : t("Saved connection")} <span aria-hidden>↓</span></a>
         </div>
         {notice && <p role={notice.ok ? "status" : "alert"} className={"border-b border-border px-5 py-3 text-sm " + (notice.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>{notice.text}</p>}
         {section === "security" ? <div className="settings-security space-y-5 py-4">
@@ -186,12 +188,12 @@ export default function SettingsPage() {
             ["Access policy", security?.accessPolicyConfigured, "Configured", "Missing"],
             ["Password sign-in", security?.localAuthentication, "Configured", "Off"],
             ["Email delivery", security?.emailConfigured, "Configured", "Off"],
-          ].map(([label, value, on, off]) => <div key={String(label)}><dt>{label}</dt><dd>{value === undefined ? "Unavailable" : value ? on : off}</dd></div>)}</dl>
-          <h3 className="settings-group">Sign-in callbacks</h3>
+          ].map(([label, value, on, off]) => <div key={String(label)}><dt>{label}</dt><dd>{value === undefined ? t("Unavailable") : value ? on : off}</dd></div>)}</dl>
+          <h3 className="settings-group">{t("Sign-in callbacks")}</h3>
           <dl className="settings-readiness">{["Google", "Okta"].map((name) => <div key={name}><dt>{name}</dt>
             <dd><code>{security?.authOrigin || "AUTH_URL"}/api/auth/callback/{name.toLowerCase()}</code></dd></div>)}</dl>
-          <div className="flex flex-wrap items-center gap-x-4 text-sm"><a href="/auth/signin" className="text-primary underline underline-offset-4">Sign-in page</a>
-            <a href="/auth/forgot-password" className="text-primary underline underline-offset-4">Reset password</a>
+          <div className="flex flex-wrap items-center gap-x-4 text-sm"><a href="/auth/signin" className="text-primary underline underline-offset-4">{t("Sign-in page")}</a>
+            <a href="/auth/forgot-password" className="text-primary underline underline-offset-4">{t("Reset password")}</a>
             <button type="button" className="text-destructive" disabled={busy || !security?.authenticationConfigured} onClick={async () => {
               if (!window.confirm("Sign out every session for your account, including this browser? Unsaved changes will be lost.")) return;
               setBusy(true);
@@ -200,18 +202,18 @@ export default function SettingsPage() {
                 if (!response.ok) throw new Error();
                 window.location.assign("/auth/signin");
               } catch { setNotice({ ok: false, text: "Unable to revoke sessions." }); setBusy(false); }
-            }}>Sign out all sessions</button></div>
-          <p className="text-xs leading-5 text-muted-foreground">Manage server secrets in the deployment environment.</p>
+            }}>{t("Sign out all sessions")}</button></div>
+          <p className="text-xs leading-5 text-muted-foreground">{t("Manage server secrets in the deployment environment.")}</p>
         </div> : <fieldset disabled={busy} className="min-w-0" aria-labelledby="settings-form-heading">
           <div>
-            {section === "llm" && <div className="settings-field"><label htmlFor="provider-preset">Service preset</label>
+            {section === "llm" && <div className="settings-field"><label htmlFor="provider-preset">{t("Service preset")}</label>
               <div><select id="provider-preset" className="workbench-select w-full" value="" aria-describedby="preset-hint" onChange={(event) => {
                 const preset = PROVIDER_PRESETS.find((item) => item.id === event.target.value);
                 if (!preset) return;
                 edit("llm.provider", preset.protocol); edit("llm.custom_endpoint", preset.endpoint); edit("llm.chat_token_parameter", preset.tokenParameter);
                 setNotice({ ok: true, text: preset.hint + " Save to apply the preset." });
-              }}><option value="">Apply a preset…</option>{PROVIDER_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>
-              <p id="preset-hint" className="settings-hint">Sets the protocol, endpoint and token parameter. When switching services, replace or remove any saved custom headers.</p></div>
+              }}><option value="">{t("Apply a preset…")}</option>{PROVIDER_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>
+              <p id="preset-hint" className="settings-hint">{t("Sets the protocol, endpoint and token parameter. When switching services, replace or remove any saved custom headers.")}</p></div>
             </div>}
             {fields.map((field) => {
             const secret = field.kind === "secret"; const stored = saved[field.key];
@@ -219,47 +221,47 @@ export default function SettingsPage() {
             const describedBy = [invalid && field.key + "-error", field.hint && field.key + "-hint"].filter(Boolean).join(" ") || undefined;
             return <Fragment key={field.key}>{field.heading && <h3 className="settings-group">{field.heading}</h3>}
               <div className="settings-field">
-              <div><label htmlFor={field.key} className="text-sm font-medium">{field.label}</label>{secret && <p className={"mt-1 text-[11px] " + (stored?.unreadable ? "text-destructive" : "text-muted-foreground")}>{stored?.unreadable ? "Stored value cannot be decrypted" : stored?.value === "configured" ? stored.encrypted ? "Stored · encrypted" : "Stored · legacy storage" : "Not configured"}</p>}</div>
+              <div><label htmlFor={field.key} className="text-sm font-medium">{field.label}</label>{secret && <p className={"mt-1 text-[11px] " + (stored?.unreadable ? "text-destructive" : "text-muted-foreground")}>{stored?.unreadable ? t("Stored value cannot be decrypted") : stored?.value === "configured" ? stored.encrypted ? t("Stored · encrypted") : t("Stored · legacy storage") : t("Not configured")}</p>}</div>
               <div className="min-w-0 space-y-2">
-                {field.kind === "boolean" ? <label className="inline-flex cursor-pointer items-center gap-3 text-sm"><input id={field.key} type="checkbox" aria-describedby={describedBy} checked={draft[field.key] === "true"} onChange={(e) => edit(field.key, e.target.checked ? "true" : "false")} className="size-4 accent-primary" /><span>{draft[field.key] === "true" ? "Enabled" : "Disabled"}</span></label> : field.kind === "select" ? <select id={field.key} className="workbench-select w-full" value={draft[field.key]} aria-invalid={Boolean(invalid)} aria-describedby={describedBy} onChange={(e) => edit(field.key, e.target.value)}>{!field.options?.some(([value]) => value === draft[field.key]) && <option value={draft[field.key]} disabled>{draft[field.key]} (unsupported)</option>}{field.options?.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <div className="flex gap-2"><input id={field.key} autoComplete={secret ? "new-password" : "off"} spellCheck={false} type={secret && !revealed.has(field.key) ? "password" : field.kind === "number" ? "number" : "text"} min={field.min} max={field.max} step={field.step} value={draft[field.key] || ""} disabled={removed.has(field.key) || busy} placeholder={stored?.value === "configured" && secret ? "Leave blank to keep stored value" : field.placeholder} aria-invalid={Boolean(invalid)} aria-describedby={describedBy} className="h-10 min-w-0 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50" onChange={(e) => edit(field.key, e.target.value)} />{secret && <button type="button" aria-label={revealed.has(field.key) ? "Hide " + field.label : "Show entered " + field.label} className="rounded-md border px-2.5 text-muted-foreground" onClick={() => setRevealed((current) => { const next = new Set(current); if (next.has(field.key)) next.delete(field.key); else next.add(field.key); return next; })}>{revealed.has(field.key) ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>}</div>}
+                {field.kind === "boolean" ? <label className="inline-flex cursor-pointer items-center gap-3 text-sm"><input id={field.key} type="checkbox" aria-describedby={describedBy} checked={draft[field.key] === "true"} onChange={(e) => edit(field.key, e.target.checked ? "true" : "false")} className="size-4 accent-primary" /><span>{draft[field.key] === "true" ? t("Enabled") : t("Disabled")}</span></label> : field.kind === "select" ? <select id={field.key} className="workbench-select w-full" value={draft[field.key]} aria-invalid={Boolean(invalid)} aria-describedby={describedBy} onChange={(e) => edit(field.key, e.target.value)}>{!field.options?.some(([value]) => value === draft[field.key]) && <option value={draft[field.key]} disabled>{draft[field.key]} {t("(unsupported)")}</option>}{field.options?.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <div className="flex gap-2"><input id={field.key} autoComplete={secret ? "new-password" : "off"} spellCheck={false} type={secret && !revealed.has(field.key) ? "password" : field.kind === "number" ? "number" : "text"} min={field.min} max={field.max} step={field.step} value={draft[field.key] || ""} disabled={removed.has(field.key) || busy} placeholder={stored?.value === "configured" && secret ? t("Leave blank to keep stored value") : field.placeholder} aria-invalid={Boolean(invalid)} aria-describedby={describedBy} className="h-10 min-w-0 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50" onChange={(e) => edit(field.key, e.target.value)} />{secret && <button type="button" aria-label={revealed.has(field.key) ? "Hide " + field.label : "Show entered " + field.label} className="rounded-md border px-2.5 text-muted-foreground" onClick={() => setRevealed((current) => { const next = new Set(current); if (next.has(field.key)) next.delete(field.key); else next.add(field.key); return next; })}>{revealed.has(field.key) ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>}</div>}
                 {invalid && <p id={field.key + "-error"} role="alert" className="text-xs text-destructive">{invalid}</p>}
                 {field.hint && <p id={field.key + "-hint"} className="settings-hint">{field.hint}</p>}
-                {secret && (stored?.value === "configured" || stored?.unreadable) && <label className="inline-flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={removed.has(field.key)} onChange={(e) => setRemoved((current) => { const next = new Set(current); if (e.target.checked) next.add(field.key); else next.delete(field.key); return next; })} />Remove stored value on save</label>}
+                {secret && (stored?.value === "configured" || stored?.unreadable) && <label className="inline-flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={removed.has(field.key)} onChange={(e) => setRemoved((current) => { const next = new Set(current); if (e.target.checked) next.add(field.key); else next.delete(field.key); return next; })} />{t("Remove stored value on save")}</label>}
               </div>
             </div>
             {field.key === "llm.custom_endpoint" && resolvedEndpoint && <dl className="settings-url">
-              <dt>Request URL preview</dt><dd>{resolvedEndpoint}</dd>
+              <dt>{t("Request URL preview")}</dt><dd>{resolvedEndpoint}</dd>
             </dl>}
             </Fragment>;
           })}</div>
           <div className="settings-save">
-            <span aria-live="polite">{pending ? pending + (pending === 1 ? " change to save" : " changes to save") : "Section up to date"}</span>
-            <div className="flex gap-2"><Button variant="ghost" onClick={discard} disabled={!pending || busy}>Discard</Button>
-              <Button onClick={save} disabled={!pending || busy}>Save changes</Button></div>
+            <span aria-live="polite">{pending ? pending + (pending === 1 ? " change to save" : " changes to save") : t("Section up to date")}</span>
+            <div className="flex gap-2"><Button variant="ghost" onClick={discard} disabled={!pending || busy}>{t("Discard")}</Button>
+              <Button onClick={save} disabled={!pending || busy}>{t("Save changes")}</Button></div>
           </div>
         </fieldset>}
       </section>
       <aside className="settings-saved" aria-labelledby="saved-heading">
         {section === "security" ? <>
-          <h2 id="saved-heading" tabIndex={-1} className="settings-subheading">Credential storage</h2>
-          <dl><div><dt>Stored fields</dt><dd>{[...SECRET_SETTINGS].filter((key) => saved[key]?.value === "configured").length}</dd></div>
-            <div><dt>Encryption key</dt><dd>{security?.encryptionConfigured ? "Configured" : "Missing"}</dd></div></dl>
+          <h2 id="saved-heading" tabIndex={-1} className="settings-subheading">{t("Credential storage")}</h2>
+          <dl><div><dt>{t("Stored fields")}</dt><dd>{[...SECRET_SETTINGS].filter((key) => saved[key]?.value === "configured").length}</dd></div>
+            <div><dt>{t("Encryption key")}</dt><dd>{security?.encryptionConfigured ? t("Configured") : t("Missing")}</dd></div></dl>
         </> : <>
-          <h2 id="saved-heading" tabIndex={-1} className="settings-subheading">Saved connection</h2>
-          <dl><div><dt>{section === "llm" ? "AI review" : "Integration"}</dt><dd>{saved[section + ".enabled"]?.value === "true" ? "Enabled" : "Disabled"}</dd></div>
+          <h2 id="saved-heading" tabIndex={-1} className="settings-subheading">{t("Saved connection")}</h2>
+          <dl><div><dt>{section === "llm" ? t("AI review") : t("Integration")}</dt><dd>{saved[section + ".enabled"]?.value === "true" ? t("Enabled") : t("Disabled")}</dd></div>
             {connection.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
           </dl>
-          <h3 className="mt-5 text-sm font-semibold">Connection check</h3>
+          <h3 className="mt-5 text-sm font-semibold">{t("Connection check")}</h3>
           {tests[section] ? <div role="status" className="my-2 text-sm"><p className="flex items-center gap-1.5">
             {tests[section].ok ? <Check aria-hidden className="size-4" /> : <AlertCircle aria-hidden className="size-4 text-destructive" />}
-            {tests[section].ok ? "Succeeded" : "Failed"} · {tests[section].time}</p>
+            {tests[section].ok ? t("Succeeded") : t("Failed")} · {tests[section].time}</p>
             <p className="mt-1 wrap-anywhere text-muted-foreground">{tests[section].text}</p></div>
-            : <p className="my-2 text-sm text-muted-foreground">No test recorded this session.</p>}
-          {pending > 0 && <p className="settings-hint">Save or discard these changes before testing the connection.</p>}
+            : <p className="my-2 text-sm text-muted-foreground">{t("No test recorded this session.")}</p>}
+          {pending > 0 && <p className="settings-hint">{t("Save or discard these changes before testing the connection.")}</p>}
           <Button variant="outline" className="mt-2" disabled={busy || pending > 0} onClick={testConnection}>
-            {busy ? "Working…" : section === "slack" ? "Send test notification" : "Test saved connection"}</Button>
+            {busy ? t("Working…") : section === "slack" ? t("Send test notification") : t("Test saved connection")}</Button>
         </>}
-        {security && !security.encryptionConfigured && <p className="mt-4 text-sm text-destructive">Configure the encryption key on the server to save credentials.</p>}
+        {security && !security.encryptionConfigured && <p className="mt-4 text-sm text-destructive">{t("Configure the encryption key on the server to save credentials.")}</p>}
       </aside>
     </div>
   </div>;
