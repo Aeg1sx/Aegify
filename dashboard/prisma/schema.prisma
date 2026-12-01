@@ -722,6 +722,8 @@ model AuditEvent {
   createdAt DateTime @default(now())
 
   @@index([projectId, createdAt, id])
+  @@index([createdAt, id])
+  @@index([action, createdAt, id])
   @@index([actorId, createdAt])
   @@index([targetId, action, projectId, createdAt])
 }

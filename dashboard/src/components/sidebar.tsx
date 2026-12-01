@@ -16,6 +16,7 @@ import {
   Globe,
   SlidersHorizontal,
   ClipboardList,
+  ScrollText,
   Moon,
   Sun,
   Clock,
@@ -35,6 +36,7 @@ const navSections = [
     { href: "/scans", label: "Scans", icon: ScanSearch },
   ] },
   { label: "Investigation", items: [
+    { href: "/audit", label: "Audit log", icon: ScrollText },
     { href: "/projects", label: "Projects", icon: FolderKanban },
     { href: "/endpoints", label: "Endpoints", icon: Globe },
     { href: "/api-specs", label: "API specifications", icon: BookOpen },
@@ -141,14 +143,14 @@ function listenViewport(notify: () => void) {
 const mobileViewport = () => window.matchMedia(mobileQuery).matches;
 const serverViewport = () => false;
 
-function Navigation({ pathname, workspaceAdmin, onNavigate }: {
-  pathname: string; workspaceAdmin: boolean; onNavigate?: () => void;
+function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate }: {
+  pathname: string; workspaceAdmin: boolean; auditReader: boolean; onNavigate?: () => void;
 }) {
   return <>
     <div className="rail-brand"><WorkspaceBrand onNavigate={onNavigate} /></div>
     <nav aria-label="Workspace" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-5 pt-3">
       {navSections.map((section) => {
-        const items = section.items.filter((item) => workspaceAdmin || !["/settings", "/rules"].includes(item.href));
+        const items = section.items.filter((item) => item.href === "/audit" ? auditReader : workspaceAdmin || !["/settings", "/rules"].includes(item.href));
         if (!items.length) return null;
         const links = <ul>{items.map((item) => {
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
@@ -169,7 +171,7 @@ function Navigation({ pathname, workspaceAdmin, onNavigate }: {
   </>;
 }
 
-function MobileNavigation({ pathname, workspaceAdmin }: { pathname: string; workspaceAdmin: boolean }) {
+function MobileNavigation({ pathname, workspaceAdmin, auditReader }: { pathname: string; workspaceAdmin: boolean; auditReader: boolean }) {
   const [open, setOpen] = useState(false);
   return <header className="workspace-rail app-sidebar flex shrink-0 items-center justify-between border-b border-sidebar-border px-4 py-1.5 md:hidden">
     <WorkspaceBrand />
@@ -177,7 +179,7 @@ function MobileNavigation({ pathname, workspaceAdmin }: { pathname: string; work
       <SheetTrigger asChild><button type="button" aria-label="Open navigation" className="grid size-11 place-items-center rounded-md hover:bg-sidebar-accent"><Menu aria-hidden className="size-5" /></button></SheetTrigger>
       <SheetContent side="left" aria-describedby={undefined} className="workspace-rail flex h-dvh w-72 max-w-[90vw] flex-col gap-0 border-sidebar-border p-0 [&_[data-slot=sheet-close]]:size-10">
         <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
-        <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} onNavigate={() => setOpen(false)} />
+        <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   </header>;
@@ -186,20 +188,21 @@ function MobileNavigation({ pathname, workspaceAdmin }: { pathname: string; work
 export function Sidebar() {
   const pathname = usePathname();
   const mobile = useSyncExternalStore(listenViewport, mobileViewport, serverViewport);
-  const [workspaceAdmin, setWorkspaceAdmin] = useState(false);
+  const [roles, setRoles] = useState({ workspaceAdmin: false, auditReader: false });
+  const { workspaceAdmin, auditReader } = roles;
   const authPage = pathname.startsWith("/auth/");
   useEffect(() => {
     if (authPage) return;
     const controller = new AbortController();
     fetch("/api/account/access", { signal: controller.signal })
       .then((response) => response.ok ? response.json() : { workspaceAdmin: false })
-      .then((access) => { if (!controller.signal.aborted) setWorkspaceAdmin(access.workspaceAdmin === true); })
-      .catch(() => { if (!controller.signal.aborted) setWorkspaceAdmin(false); });
+      .then((access) => { if (!controller.signal.aborted) setRoles({ workspaceAdmin: access.workspaceAdmin === true, auditReader: access.auditReader === true }); })
+      .catch(() => { if (!controller.signal.aborted) setRoles({ workspaceAdmin: false, auditReader: false }); });
     return () => controller.abort();
   }, [authPage, pathname]);
   if (authPage) return null;
-  if (mobile) return <MobileNavigation key={pathname} pathname={pathname} workspaceAdmin={workspaceAdmin} />;
+  if (mobile) return <MobileNavigation key={pathname} pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} />;
   return <aside className="workspace-rail app-sidebar hidden w-48 shrink-0 flex-col border-r border-sidebar-border md:flex xl:w-56">
-    <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} />
+    <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} />
   </aside>;
 }
