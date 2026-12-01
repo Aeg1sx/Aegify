@@ -198,7 +198,7 @@ function assignmentTags(value: string | undefined): string | null {
 function WorkflowError({ message, busy, reload }: { message: string; busy: boolean; reload: () => void }) {
   const { t } = useI18n();
   return <div role="alert" className="mt-3 space-y-2 text-sm">
-    <p className="text-destructive">{message}</p>
+    <p className="text-destructive">{t(message)}</p>
     <p className="text-muted-foreground">{t("Reloading replaces unsaved triage and assignment drafts.")}</p>
     <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={reload}>{t("Reload latest")}</Button>
   </div>;
@@ -752,7 +752,7 @@ function FindingDetailRecord({ id }: { id: string }) {
               {t("Report")}<ArrowUpRight aria-hidden className="size-3.5" />
             </Link>
             <a href={`/api/findings/${finding.id}/report`} aria-label={t("Download Markdown")}>
-              <Download aria-hidden className="size-3.5" />Markdown
+              <Download aria-hidden className="size-3.5" />{t("Markdown")}
             </a>
           </div>
         </div>
@@ -1019,7 +1019,7 @@ function FindingDetailRecord({ id }: { id: string }) {
               {llmError && (
                 <div role="alert" className="flex items-start gap-2 p-3 rounded-md bg-destructive/10 text-destructive text-sm mb-4">
                   <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                  <span>{llmError}</span>
+                  <span>{t(llmError)}</span>
                 </div>
               )}
 

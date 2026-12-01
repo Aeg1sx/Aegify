@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { koSupplement } from "./i18n-ko-supplement.ts";
 import { korean } from "./i18n-ko.ts";
 import { dateFormatter, isLocale, translationsFor } from "./i18n.ts";
 
@@ -14,7 +15,7 @@ test("only supported cookie values select a language", () => {
 
 test("Korean messages preserve every named slot and raw evidence value", () => {
   const slots = (message: string) => [...message.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
-  for (const [english, translated] of Object.entries(korean)) {
+  for (const [english, translated] of Object.entries({ ...koSupplement, ...korean })) {
     assert.deepEqual(slots(translated), slots(english), english);
   }
   const evidence = "teams/Settings/{record}/src/account.ts";

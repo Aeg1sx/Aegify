@@ -28,7 +28,7 @@ export function RemediationComparison({ original, proposed, language }: {
       </div>}
     </div>
     {view === "Changes" && rows ? changed.length ? <>
-      <p className="text-xs text-muted-foreground">{changed.filter((row) => row.kind === "add").length} added, {changed.filter((row) => row.kind === "remove").length} removed</p>
+      <p className="text-xs text-muted-foreground">{t("{added} added, {removed} removed", { added: changed.filter((row) => row.kind === "add").length, removed: changed.filter((row) => row.kind === "remove").length })}</p>
       <div tabIndex={0} role="region" aria-label={t("Line changes between excerpts")} className="max-h-96 overflow-auto rounded-md border border-border bg-card text-xs leading-6">
         <table className="w-full border-collapse">
           <caption className="sr-only">{t("Line numbers relative to the original and proposed excerpts")}</caption>
