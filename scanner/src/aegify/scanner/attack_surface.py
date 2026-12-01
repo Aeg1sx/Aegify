@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from aegify.gateway_coordinates import retained_host, retained_path
 from aegify.models import (
     AttackSurfaceLink,
     EndpointInfo,
@@ -354,6 +355,11 @@ class AttackSurfaceAnalyzer:
                 or parts.password is not None
                 or parts.query
                 or parts.fragment
+                or (
+                    parts.netloc
+                    and not retained_host((parts.hostname or "").lower().removesuffix("."))
+                )
+                or (parts.path and not retained_path(parts.path, spring=False))
             ):
                 return "[redacted]"
         except ValueError:
@@ -377,7 +383,11 @@ class AttackSurfaceAnalyzer:
             text = self._config_item_text(predicate)
             name, _, args = text.partition("=")
             if name.lower() == "path":
-                paths.extend(p.strip() for p in args.split(",") if p.strip())
+                # The legacy matcher must not re-emit private operands withheld from the inventory.
+                if not any(char in args for char in "?#%=@"):
+                    paths.extend(
+                        p.strip() for p in args.split(",") if retained_path(p.strip(), spring=True)
+                    )
             elif name.lower() == "method":
                 methods.extend(m.strip().upper() for m in args.split(",") if m.strip())
         return paths, methods

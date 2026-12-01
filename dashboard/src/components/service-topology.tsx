@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GatewayRouteCoordinates } from "@/components/gateway-route-coordinates";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileCode2, FolderGit2, Network, Route } from "lucide-react";
 import type { GatewayFileReview, GatewayReview, GatewayRouteReview } from "@/lib/gateway-inventory";
@@ -121,6 +122,7 @@ export function ServiceTopology({ scanId, inventory, coverage, counts }: Props) 
         <h3><Route size={15} aria-hidden/>Route declarations <span>{rows.length}</span></h3>
         <ul>{rows.slice(evidencePage * evidenceSize,(evidencePage+1)*evidenceSize).map(({file,route},i) => <li key={i}>
           <strong>{route.name || "Unnamed route"}</strong><code>{file.repositoryId} / {file.path}:{route.line}</code>
+          <GatewayRouteCoordinates route={route} />
           {route.status !== "resolved" && <small>{route.status === "ambiguous" ? route.owners.length + " candidate owners" : "Owner unresolved"}</small>}</li>)}</ul>
         <MapPager page={evidencePage} size={evidenceSize} total={rows.length} label="declarations" onChange={setEvidencePage}/>
         <Link className={styles.textLink} href={"/scans/" + scanId + "#gateway-inventory"}><FileCode2 size={14} aria-hidden/> Inspect inventory</Link>

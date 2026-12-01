@@ -68,7 +68,7 @@
 .pager button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--card); }
 .pager button:disabled { opacity: .45; }
 .pager svg { width: 1rem; }
-.evidence { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.3fr) minmax(0, 1.1fr); gap: .75rem 1.25rem; padding: .85rem 1.25rem; }
+.evidence { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.12fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: .75rem 1.25rem; padding: .85rem 1.25rem; }
 .evidence > div { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-width: 0; font-size: .8rem; overflow-wrap: anywhere; }
 .evidence strong { font-weight: 650; }
 .evidence code { font-size: .74rem; }

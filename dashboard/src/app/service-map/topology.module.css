@@ -46,7 +46,7 @@
 .findingsLink { display:flex; justify-content:space-between; align-items:center; padding:.55rem .7rem; background:var(--primary); color:var(--primary-foreground); border-radius:4px; font-size:.82rem; font-weight:550; }
 .inspector h3 { display:flex; gap:.4rem; align-items:center; border-top:1px solid var(--border); padding-top:1.1rem; margin-top:1.15rem; }
 .inspector h3 span { margin-left:auto; font-variant-numeric:tabular-nums; }
-.inspector li { display:grid; padding:.6rem 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.inspector > ul > li { display:grid; padding:.6rem 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
 .inspector li strong { font-size:.81rem; font-weight:560; }
 .noEdges,.empty { display:grid; align-content:center; justify-items:center; padding:3rem 1rem; gap:.65rem; font-size:.85rem; text-align:center; }
 .empty { border-block:1px solid var(--border); }

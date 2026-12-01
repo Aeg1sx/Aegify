@@ -45,6 +45,9 @@ await runAccessIntegration({ async verifyBrowser({ origin, cookies, projectId, g
     await link.click();
     const map = await page.waitForSelector("#service-map");
     const selectedEvidence = "#service-map-evidence";
+    const coordinateText = () => page.$eval(selectedEvidence + ' [aria-label="Declared host and API paths"]', (node) => node.innerText);
+    assert.match(await coordinateText(), /catalog\.example\.test/);
+    assert.match(await coordinateText(), /\/v2\/catalog/);
     const mapRows = () => map.$$('ol[aria-label="Routes in this configuration"] > li');
     const [catalog, pool] = await mapRows();
     const resolvedLink = await catalog.$("a");
@@ -57,9 +60,12 @@ await runAccessIntegration({ async verifyBrowser({ origin, cookies, projectId, g
     await page.keyboard.press("Enter");
     await page.waitForFunction((selector) => globalThis.document.querySelector(selector).innerText.includes("deploy/kong.yml:9"), {}, selectedEvidence);
     assert.match(await page.$eval(selectedEvidence, (node) => node.innerText), /Kong Upstream pool membership needs review/);
+    assert.match(await coordinateText(), /1 dynamic, unsupported or sensitive entry withheld/);
+    assert.match(await coordinateText(), /2 entries omitted/);
     const mapFile = await map.$("#service-map-file");
     await mapFile.select("1");
     await page.waitForFunction((selector) => globalThis.document.querySelector(selector).innerText.includes("orders-0"), {}, selectedEvidence);
+    assert.match(await page.$eval(selectedEvidence, (node) => node.innerText), /no host or path detail/);
     const initialRows = await mapRows();
     assert.equal(initialRows.length, 4);
     for (const row of initialRows) assert.equal(await row.$("a"), null);

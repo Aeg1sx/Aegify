@@ -244,9 +244,11 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
       version: 1, digest: "a".repeat(64), input_status: "processed", omitted_files: 0, omitted_routes: 0,
       files: [{ repository_id: "edge", path: "deploy/kong.yml", sha256: "b".repeat(64), diagnostics: [],
         routes: [{ schema_path: "kong.3.0", document: 1, line: 7, route_name: "catalog",
-          status: "resolved", reason: "manifest_service_name", repository_ids: ["catalog-service"] },
+          status: "resolved", reason: "manifest_service_name", repository_ids: ["catalog-service"],
+          coordinates: { upstream_host: "catalog.example.test", host_status: "recorded", api_paths: ["/v2/catalog"], withheld_paths: 0, truncated_paths: 0 } },
         { schema_path: "kong.3.0", document: 1, line: 9, route_name: "pool",
-          status: "unresolved", reason: "kong_upstream_pool", repository_ids: [] }] },
+          status: "unresolved", reason: "kong_upstream_pool", repository_ids: [],
+          coordinates: { upstream_host: null, host_status: "unavailable", api_paths: [], withheld_paths: 1, truncated_paths: 2 } }] },
         { repository_id: "platform", path: "spring/application.yml", sha256: "c".repeat(64), diagnostics: [],
           routes: Array.from({ length: 26 }, (_, index) => ({
             schema_path: "spring.cloud.gateway.routes", document: 1, line: index + 2, route_name: "orders-" + index,
