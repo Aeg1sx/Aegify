@@ -14,7 +14,7 @@ uv run --project scanner --locked aegify benchmark-reviews \
   --output-file /tmp/aegify-review-grades.json
 ```
 
-The evaluator binds the review to its source manifest, checks returned citations against the issued tool record and frozen excerpt, and checks the cited range and rationale for a directional verdict. Every manifest label contributes to the agreement denominator. Exit `0` meets the agreement threshold, `1` misses it, `2` indicates invalid input, and `3` indicates missing evidence or incomplete analysis.
+The evaluator binds the review to its source manifest, checks returned citations against the issued tool record and frozen excerpt, and checks the cited range and rationale for a directional verdict. A positive review of a recorded flow must also cite the resolved input file and line. If that input is absent, ambiguous, or outside the cited ranges, the evaluator marks the case unscored. Every manifest label contributes to the agreement denominator. Exit `0` meets the agreement threshold, `1` misses it, `2` indicates invalid input, and `3` indicates missing evidence or incomplete analysis.
 
 ## Repeat with a configured provider
 
