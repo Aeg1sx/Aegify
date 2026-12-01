@@ -98,6 +98,10 @@ class YAMLRule(SecurityRule):
     def _eval_semantic(self, file_asts: list[FileAST]) -> list[Finding]:
         """Evaluate normalized same-function semantic evidence."""
         semantic = self.spec.semantic
+        if semantic is not None and semantic.kind == "client_verify_option":
+            return self._eval_tls(file_asts, http_only=True) + self._eval_go_client_options(
+                file_asts
+            )
         if semantic is not None and semantic.kind in {
             "python_tls_verification",
             "python_http_verify_option",
@@ -418,6 +422,37 @@ class YAMLRule(SecurityRule):
                         disposition=FindingDisposition.ADVISORY,
                     )
                 )
+        return findings
+
+    def _eval_go_client_options(self, files: list[FileAST]) -> list[Finding]:
+        if self.definition.languages and Language.GO not in self.definition.languages:
+            return []
+        go_files = [file for file in files if file.language == Language.GO]
+        shadowed = {
+            Path(file.file_path).parent for file in go_files if file.go_package_declares_true
+        }
+        findings = []
+        for file in go_files:
+            if not file.go_tls_options or Path(file.file_path).parent in shadowed:
+                continue
+            if len(file.go_tls_options) > self._MAX_FINDINGS_PER_FILE:
+                self.evaluation_limited = True
+            for option in file.go_tls_options[: self._MAX_FINDINGS_PER_FILE]:
+                finding = self._create_finding(
+                    file.file_path,
+                    option.line,
+                    option.line,
+                    "",
+                    f"The inline crypto/tls.Config for {option.client} sets InsecureSkipVerify "
+                    "to true and declares no custom verifier. This disables the client's "
+                    "built-in certificate and hostname checks.",
+                    evidence_state=EvidenceState.CANDIDATE,
+                    disposition=FindingDisposition.ADVISORY,
+                )
+                finding.remediation = (
+                    "Keep InsecureSkipVerify false. Configure RootCAs for a private CA."
+                )
+                findings.append(finding)
         return findings
 
     def _eval_tls(self, files: list[FileAST], *, http_only: bool) -> list[Finding]:
@@ -1533,6 +1568,7 @@ class SemanticSpec:
     """Normalized structured evidence detector configuration."""
 
     FIXED_KINDS = {
+        "client_verify_option",
         "session_expiry",
         "javascript_session_mutation",
         "conditional_database_write",
