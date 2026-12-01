@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { GatewayRouteCoordinates } from "@/components/gateway-route-coordinates";
 import { scanFindingsHref } from "@/lib/finding-view";
 import { Button } from "@/components/ui/button";
 import type { GatewayFileReview, GatewayReview, GatewayRouteReview } from "@/lib/gateway-inventory";
@@ -139,6 +140,7 @@ export function GatewayInventoryPanel({ review, scanId }: { review: GatewayRevie
                 <span className="font-medium capitalize">{route.status}</span>
                 <p className="text-xs text-muted-foreground">{gatewayReasons[route.reason]}</p>
                 <RouteOwners route={route} scanId={scanId} />
+                <GatewayRouteCoordinates route={route} />
               </div>
             </li>
           ))}

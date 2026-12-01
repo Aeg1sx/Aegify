@@ -14,7 +14,13 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from aegify.models import GatewayConfigReview, GatewayInventory, GatewayOwnership
+from aegify.gateway_coordinates import MAX_PATHS, MAX_TOTAL_PATH_BYTES, retained_host, retained_path
+from aegify.models import (
+    GatewayConfigReview,
+    GatewayInventory,
+    GatewayOwnership,
+    GatewayRouteCoordinates,
+)
 from aegify.scanner.spring_properties import property_entries
 from aegify.source_files import read_regular_source
 
@@ -124,6 +130,81 @@ def _uri_host(value: object, schemes: set[str]) -> str | None:
         return None
 
 
+def _spring_patterns(value: Any) -> Iterator[object]:
+    # Strings in a predicate can contain headers, cookies or arbitrary SpEL. Read Path only.
+    if not isinstance(value, list):
+        yield None
+        return
+    for predicate in value:
+        if isinstance(predicate, str):
+            name, _, args = predicate.partition("=")
+            if name.strip() == "Path":
+                yield from _path_arguments(args)
+            elif not _ROUTE_NAME.fullmatch(name.strip()):
+                yield None
+        elif isinstance(predicate, dict):
+            if predicate.get("name") != "Path":
+                if not isinstance(predicate.get("name"), str):
+                    yield None
+                continue
+            mapping_args = predicate.get("args")
+            if not isinstance(mapping_args, dict):
+                yield None
+                continue
+            for key, item in mapping_args.items():
+                if key == "matchTrailingSlash":
+                    continue
+                if re.fullmatch(r"(?:patterns(?:\[\d+\])?|_genkey_\d+)", key):
+                    if isinstance(item, list):
+                        yield from item
+                    elif isinstance(item, str):
+                        yield from _path_arguments(item)
+                    else:
+                        yield None
+                else:
+                    yield None
+        else:
+            yield None
+
+
+def _path_arguments(value: str) -> Iterator[object]:
+    # Commas inside regexes, expressions, fragments or queries are not path separators.
+    if any(marker in value for marker in ("${", "#{", ":", "?", "#", "\\", "%", "@", "=")):
+        yield None
+        return
+    parts = value.split(",")
+    if len(parts) > 1 and parts[-1].strip().lower() in {"true", "false"}:
+        parts.pop()
+    yield from (item.strip() for item in parts)
+
+
+def _record_property_predicate(route: _Mapping, field: str, value: str) -> None:
+    match = re.fullmatch(
+        r"predicates\[(\d{1,9})\](?:\.(name|args(?:\.[\w.\[\]-]+|\[[\w.-]+\](?:\[\d+\])?)))?", field
+    )
+    if not match:
+        # An unindexed/dynamic predicate list cannot establish literal paths.
+        if field == "predicates":
+            route["unbound_predicates"] = True
+        return
+    predicates = route.setdefault("predicates", {})
+    key = int(match[1])
+    suffix = match[2]
+    if not suffix:
+        predicates[key] = value if not isinstance(predicates.get(key), dict) else None
+        return
+    entry = predicates.setdefault(key, {})
+    if not isinstance(entry, dict):
+        predicates[key] = None
+        return
+    if suffix == "name":
+        entry["name"] = value
+    else:
+        name = suffix.removeprefix("args").lstrip(".")
+        name = re.sub(r"^\[([\w.-]+)\]", r"\1", name)
+        entry.setdefault("args", {})[name] = value
+
+
 class _Reviewer:
     def __init__(self, owners: dict[str, list[str]], file: GatewayConfigReview) -> None:
         self.owners = owners
@@ -154,6 +235,32 @@ class _Reviewer:
             "conflicting_service_destination",
         }:
             status = "ambiguous"
+        safe_host = host if host and retained_host(host) else None
+        coordinates = GatewayRouteCoordinates(
+            upstream_host=safe_host,
+            host_status="unavailable"
+            if host is None
+            else "recorded"
+            if safe_host
+            else "withheld",
+        )
+        spring = schema.startswith("spring.")
+        patterns: Any
+        if spring:
+            patterns = _spring_patterns(route.get("predicates", []))
+        else:
+            paths = route.get("paths", [])
+            patterns = paths if isinstance(paths, list) else [None]
+            if "expression" in route:
+                coordinates.withheld_paths += 1
+        for pattern in patterns:
+            if not isinstance(pattern, str) or not retained_path(pattern, spring=spring):
+                coordinates.withheld_paths += 1
+            elif pattern not in coordinates.api_paths:
+                if len(coordinates.api_paths) < MAX_PATHS:
+                    coordinates.api_paths.append(pattern)
+                else:
+                    coordinates.truncated_paths += 1
         self.file.routes.append(
             GatewayOwnership(
                 schema_path=schema,
@@ -163,6 +270,7 @@ class _Reviewer:
                 status=status,
                 reason=reason,
                 repository_ids=owners,
+                coordinates=coordinates,
             )
         )
 
@@ -201,7 +309,13 @@ class _Reviewer:
                 route[field] = value
                 if field == "uri":
                     route.line = line
+            else:
+                _record_property_predicate(route, field, value)
         for (document, schema, _), route in declarations.items():
+            indexed = route.get("predicates", {})
+            route["predicates"] = [indexed[key] for key in sorted(indexed)]
+            if route.get("unbound_predicates"):
+                route["predicates"].append(None)
             host = _uri_host(route.get("uri"), {"lb", "http", "https", "ws", "wss"})
             self.route(route, schema, document, "id", host)
 
@@ -293,6 +407,7 @@ def review_gateway_configs(
     inventory = GatewayInventory(omitted_files=max(0, len(inputs) - MAX_FILES))
     remaining_bytes = MAX_TOTAL_BYTES
     remaining_routes = MAX_ROUTES
+    remaining_path_bytes = MAX_TOTAL_PATH_BYTES
     # Give manifest-nominated files priority when discovery reaches the file budget.
     prioritized = sorted(inputs, key=lambda item: (not item[3], item[0], item[2]))
     for repository_id, root, path, explicit in prioritized[:MAX_FILES]:
@@ -328,6 +443,16 @@ def review_gateway_configs(
         kept = min(remaining_routes, len(file.routes))
         inventory.omitted_routes += len(file.routes) - kept
         del file.routes[kept:]
+        for route in file.routes:
+            if coordinates := route.coordinates:
+                retained = []
+                for pattern in coordinates.api_paths:
+                    if len(pattern) <= remaining_path_bytes:
+                        retained.append(pattern)
+                        remaining_path_bytes -= len(pattern)
+                    else:
+                        coordinates.truncated_paths += 1
+                coordinates.api_paths = retained
         remaining_routes -= kept
         inventory.files.append(file)
     if not inventory.files and not inventory.omitted_files:

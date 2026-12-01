@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { GatewayRouteCoordinates } from "@/components/gateway-route-coordinates";
 import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleHelp, FileCode2, FolderGit2, Network, Route, Unplug } from "lucide-react";
 import type { GatewayReview, GatewayRouteReview } from "@/lib/gateway-inventory";
 import { scanFindingsHref } from "@/lib/finding-view";
@@ -110,6 +111,7 @@ export function ScanServiceMap({ scanId, review, coverage }: {
             <span className={styles.state}><StatusIcon aria-hidden /> {route.status}</span></div>
           <div><span className={styles.kind}>Declaration</span><code>{file.path}:{route.line}</code>
             <small>Document {route.document} · {route.schema}</small></div>
+          <GatewayRouteCoordinates route={route} />
           <div><span className={styles.kind}>Ownership evidence</span><span>{gatewayReasons[route.reason]}</span>
             {route.owners.length > 1 && <RouteOwners route={route} scanId={scanId} />}
           </div>
