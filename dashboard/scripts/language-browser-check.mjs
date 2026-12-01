@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { URL } from "node:url";
+import { checkGraphEndpointLanguages } from "./graph-endpoint-language-browser-check.mjs";
 import { gatewayStorage, parseGatewayInventory } from "../src/lib/gateway-inventory.ts";
 
 export async function checkDashboardLanguages(browser, origin, session, db, projectId) {
@@ -88,6 +89,7 @@ export async function checkDashboardLanguages(browser, origin, session, db, proj
     await text(file);
     await open("/findings/" + finding.id);
     await text("Finding evidence");
+    await checkGraphEndpointLanguages({ page, db, scanId: scan.id, projectId, open, text, select });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
