@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -25,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { UserMenu } from "@/components/user-menu";
 import { WorkspaceBrand } from "@/components/workspace-brand";
 
@@ -58,6 +60,7 @@ interface ActiveJob {
 }
 
 function LlmJobIndicator() {
+  const { t } = useI18n();
   const [job, setJob] = useState<ActiveJob | null>(null);
 
   useEffect(() => {
@@ -94,18 +97,19 @@ function LlmJobIndicator() {
     >
       <span className="flex items-center gap-2 font-medium">
         {queued ? <Clock aria-hidden className="size-3.5" /> : <ClipboardList aria-hidden className="size-3.5" />}
-        {queued ? "Review queued" : "Active review"}
+        {queued ? t("Review queued") : t("Active review")}
       </span>
       {job.scan?.repository && <span className="mt-1 block wrap-anywhere text-xs text-muted-foreground">{job.scan.repository}</span>}
       {!queued && job.totalFindings > 0 && <>
-        <progress className="my-1.5 block h-1 w-full accent-primary" aria-label="Findings reviewed in active run" value={job.reviewedCount} max={job.totalFindings} />
-        <span className="block text-xs tabular-nums text-muted-foreground">{job.reviewedCount}/{job.totalFindings} reviewed</span>
+        <progress className="my-1.5 block h-1 w-full accent-primary" aria-label={t("Findings reviewed in active run")} value={job.reviewedCount} max={job.totalFindings} />
+        <span className="block text-xs tabular-nums text-muted-foreground">{job.reviewedCount}/{job.totalFindings} {t("reviewed")}</span>
       </>}
     </Link>
   );
 }
 
 function ThemeToggle() {
+  const { t } = useI18n();
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
@@ -129,7 +133,7 @@ function ThemeToggle() {
       className="flex items-center gap-2 px-3 min-h-11 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors w-full"
     >
       {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-      {dark ? "Light mode" : "Dark mode"}
+      {dark ? t("Light mode") : t("Dark mode")}
     </button>
   );
 }
@@ -146,9 +150,10 @@ const serverViewport = () => false;
 function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate }: {
   pathname: string; workspaceAdmin: boolean; auditReader: boolean; onNavigate?: () => void;
 }) {
+  const { t } = useI18n();
   return <>
     <div className="rail-brand"><WorkspaceBrand onNavigate={onNavigate} /></div>
-    <nav aria-label="Workspace" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-5 pt-3">
+    <nav aria-label={t("Workspace")} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-5 pt-3">
       {navSections.map((section) => {
         const items = section.items.filter((item) => item.href === "/audit" ? auditReader : workspaceAdmin || !["/settings", "/rules"].includes(item.href));
         if (!items.length) return null;
@@ -157,28 +162,29 @@ function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate }: {
             return <li key={item.href}><Link href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
               className={cn("workspace-nav-link flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm transition-colors md:min-h-9",
                 active ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60")}>
-              <item.icon aria-hidden className="size-4 shrink-0" /><span>{item.label}</span>
+              <item.icon aria-hidden className="size-4 shrink-0" /><span>{t(item.label)}</span>
             </Link></li>;
           })}</ul>;
         if (section.label === "Configuration") return <details key={section.label} className="rail-disclosure"
           open={items.some(item => pathname === item.href) || undefined}>
-          <summary>Configuration <ChevronDown size={14} aria-hidden /></summary>{links}</details>;
-        return <div key={section.label}><p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{section.label}</p>{links}</div>;
+          <summary>{t("Configuration")} <ChevronDown size={14} aria-hidden /></summary>{links}</details>;
+        return <div key={section.label}><p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{t(section.label)}</p>{links}</div>;
       })}
     </nav>
     <LlmJobIndicator />
-    <div className="shrink-0 border-t border-sidebar-border p-3"><UserMenu /><ThemeToggle /></div>
+    <div className="shrink-0 border-t border-sidebar-border p-3"><UserMenu /><LanguageSwitcher /><ThemeToggle /></div>
   </>;
 }
 
 function MobileNavigation({ pathname, workspaceAdmin, auditReader }: { pathname: string; workspaceAdmin: boolean; auditReader: boolean }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return <header className="workspace-rail app-sidebar flex shrink-0 items-center justify-between border-b border-sidebar-border px-4 py-1.5 md:hidden">
     <WorkspaceBrand />
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild><button type="button" aria-label="Open navigation" className="grid size-11 place-items-center rounded-md hover:bg-sidebar-accent"><Menu aria-hidden className="size-5" /></button></SheetTrigger>
+      <SheetTrigger asChild><button type="button" aria-label={t("Open navigation")} className="grid size-11 place-items-center rounded-md hover:bg-sidebar-accent"><Menu aria-hidden className="size-5" /></button></SheetTrigger>
       <SheetContent side="left" aria-describedby={undefined} className="workspace-rail flex h-dvh w-72 max-w-[90vw] flex-col gap-0 border-sidebar-border p-0 [&_[data-slot=sheet-close]]:size-10">
-        <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
+        <SheetTitle className="sr-only">{t("Workspace navigation")}</SheetTitle>
         <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>

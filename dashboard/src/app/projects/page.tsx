@@ -1,5 +1,7 @@
 "use client";
 
+import { dateFormatter } from "@/lib/i18n";
+import { useI18n } from "@/components/locale-provider";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { replaceHistorySearch, useHistorySearch } from "@/lib/use-history-search";
@@ -22,18 +24,20 @@ interface ProjectSummary {
   lastScan: { id: string; createdAt: string; status: string } | null;
 }
 
-const scanDate = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
+const scanDateFormat = dateFormatter({ year: "numeric", month: "short", day: "numeric" });
 const columns = "xl:grid-cols-[minmax(0,1fr)_4rem_7rem_10rem_6rem]";
 
 export default function ProjectsPage() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<p role="status">Loading projects…</p>}>
+    <Suspense fallback={<p role="status">{t("Loading projects…")}</p>}>
       <ProjectDirectory />
     </Suspense>
   );
 }
 
 function ProjectDirectory() {
+  const { locale, t } = useI18n();
   const params = useHistorySearch();
   const archived = params.get("archived") === "true";
   const query = params.get("q") || "";
@@ -178,7 +182,7 @@ function ProjectDirectory() {
   return (
     <div className="min-w-0 space-y-5 pb-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="workbench-title">Projects</h1>
+        <h1 className="workbench-title">{t("Projects")}</h1>
         {canCreate && !archived && (
           <Button
             ref={newButton}
@@ -193,7 +197,7 @@ function ProjectDirectory() {
             }}
           >
             {!showForm && <Plus aria-hidden className="size-4" />}
-            {showForm ? "Cancel" : "New project"}
+            {showForm ? t("Cancel") : t("New project")}
           </Button>
         )}
       </header>
@@ -205,11 +209,11 @@ function ProjectDirectory() {
           className="workbench-panel"
         >
           <h2 id="create-heading" className="workbench-heading text-base font-semibold">
-            New project
+            {t("New project")}
           </h2>
           <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
             <label className="grid gap-1.5 text-sm font-medium">
-              Project name
+              {t("Project name")}
               <Input
                 ref={nameInput}
                 name="name"
@@ -220,7 +224,7 @@ function ProjectDirectory() {
             </label>
             <label className="grid gap-1.5 text-sm font-medium">
               <span>
-                Repository URL <span className="font-normal text-muted-foreground">(optional)</span>
+                {t("Repository URL")} <span className="font-normal text-muted-foreground">{t("(optional)")}</span>
               </span>
               <Input
                 name="repository"
@@ -232,12 +236,12 @@ function ProjectDirectory() {
             </label>
             <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
               <span>
-                Description <span className="font-normal text-muted-foreground">(optional)</span>
+                {t("Description")} <span className="font-normal text-muted-foreground">{t("(optional)")}</span>
               </span>
               <Input name="description" className="h-11" />
             </label>
             <Button type="submit" disabled={saving} className="min-h-11 w-fit">
-              {saving ? "Saving…" : "Create project"}
+              {saving ? t("Saving…") : t("Create project")}
             </Button>
           </div>
         </form>
@@ -253,7 +257,7 @@ function ProjectDirectory() {
         </p>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b">
-        <div role="group" aria-label="Project list" className="flex gap-5">
+        <div role="group" aria-label={t("Project list")} className="flex gap-5">
           {[false, true].map((mode) => (
             <button
               key={String(mode)}
@@ -264,12 +268,12 @@ function ProjectDirectory() {
               onClick={() => selectView(mode)}
               className="min-h-11 border-b-2 border-transparent px-1 text-sm text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-foreground"
             >
-              {mode ? "Archived" : "Active"}
+              {mode ? t("Archived") : t("Active")}
             </button>
           ))}
         </div>
         <label className="relative mb-2 min-w-0 basis-full sm:basis-64">
-          <span className="sr-only">Find a project</span>
+          <span className="sr-only">{t("Find a project")}</span>
           <Search
             aria-hidden
             className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
@@ -277,7 +281,7 @@ function ProjectDirectory() {
           <Input
             type="search"
             value={query}
-            placeholder="Find a project…"
+            placeholder={t("Find a project…")}
             className="h-11 pl-9"
             onChange={(event) => filter("q", event.target.value)}
           />
@@ -285,47 +289,47 @@ function ProjectDirectory() {
       </div>
       {listState === "loading" ? (
         <p role="status" className="py-3 text-sm text-muted-foreground">
-          Loading projects…
+          {t("Loading projects…")}
         </p>
       ) : listState === "error" ? (
         <div role="alert">
-          <p className="text-sm">The project list could not be loaded.</p>
+          <p className="text-sm">{t("The project list could not be loaded.")}</p>
           <button
             className="min-h-11 text-sm font-semibold text-primary"
             onClick={() => setRevision((value) => value + 1)}
           >
-            Retry
+            {t("Retry")}
           </button>
         </div>
       ) : !visible.length ? (
         <div className="py-4">
           <p role="status" className="text-sm text-muted-foreground">
             {searchTerm
-              ? "No projects match your search."
+              ? t("No projects match your search.")
               : archived
-                ? "No archived projects."
-                : "No active projects."}
+                ? t("No archived projects.")
+                : t("No active projects.")}
           </p>
           {searchTerm && (
             <button className="min-h-11 text-sm font-semibold text-primary" onClick={() => filter("q", "")}>
-              Clear search
+              {t("Clear search")}
             </button>
           )}
         </div>
       ) : (
-        <section aria-label={archived ? "Archived projects" : "Active projects"}>
+        <section aria-label={archived ? t("Archived projects") : t("Active projects")}>
           <div
             aria-hidden
             className={
               "hidden items-end gap-4 border-b px-2 pb-2 text-xs text-muted-foreground xl:grid " + columns
             }
           >
-            <span>Project</span>
-            <span>Scans</span>
-            <span>Latest findings</span>
-            <span>Last scan</span>
+            <span>{t("Project")}</span>
+            <span>{t("Scans")}</span>
+            <span>{t("Latest findings")}</span>
+            <span>{t("Last scan")}</span>
           </div>
-          <ul aria-label="Project records" className="divide-y border-b">
+          <ul aria-label={t("Project records")} className="divide-y border-b">
             {visible.map((project) => {
               const repository = repositoryName(project);
               return (
@@ -360,27 +364,27 @@ function ProjectDirectory() {
                   </div>
                   <dl className="col-span-2 flex flex-wrap gap-x-6 gap-y-2 text-sm xl:contents">
                     <div className="xl:pt-3">
-                      <dt className="text-xs text-muted-foreground xl:sr-only">Scans</dt>
-                      <dd className="font-mono tabular-nums">{project.scanCount.toLocaleString()}</dd>
+                      <dt className="text-xs text-muted-foreground xl:sr-only">{t("Scans")}</dt>
+                      <dd className="font-mono tabular-nums">{project.scanCount.toLocaleString(locale)}</dd>
                     </div>
                     <div className="xl:pt-3">
-                      <dt className="text-xs text-muted-foreground xl:sr-only">Latest findings</dt>
+                      <dt className="text-xs text-muted-foreground xl:sr-only">{t("Latest findings")}</dt>
                       <dd className="font-mono tabular-nums">
                         {!project.lastScan ? (
                           <>
                             <span aria-hidden>—</span>
-                            <span className="sr-only">No scan yet</span>
+                            <span className="sr-only">{t("No scan yet")}</span>
                           </>
                         ) : !project.findingCount &&
                           ["pending", "running"].includes(project.lastScan.status) ? (
-                          <span className="font-sans text-muted-foreground">Pending</span>
+                          <span className="font-sans text-muted-foreground">{t("Pending")}</span>
                         ) : (
-                          project.findingCount.toLocaleString()
+                          project.findingCount.toLocaleString(locale)
                         )}
                       </dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground xl:sr-only">Last scan</dt>
+                      <dt className="text-xs text-muted-foreground xl:sr-only">{t("Last scan")}</dt>
                       <dd>
                         {project.lastScan ? (
                           <Link
@@ -393,13 +397,13 @@ function ProjectDirectory() {
                                 className="text-xs text-muted-foreground"
                                 dateTime={project.lastScan.createdAt}
                               >
-                                {scanDate.format(new Date(project.lastScan.createdAt))}
+                                {scanDateFormat[locale].format(new Date(project.lastScan.createdAt))}
                               </time>
                             </span>
                             <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                           </Link>
                         ) : (
-                          <span className="text-sm text-muted-foreground xl:block xl:pt-3">No scans yet</span>
+                          <span className="text-sm text-muted-foreground xl:block xl:pt-3">{t("No scans yet")}</span>
                         )}
                       </dd>
                     </div>
@@ -417,7 +421,7 @@ function ProjectDirectory() {
                       ) : (
                         <Archive aria-hidden className="size-3.5" />
                       )}
-                      {archived ? "Restore" : "Archive"}
+                      {archived ? t("Restore") : t("Archive")}
                     </button>
                   )}
                 </li>

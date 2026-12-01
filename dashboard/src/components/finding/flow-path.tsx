@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useRef, type KeyboardEvent } from "react";
 import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, CornerDownRight } from "lucide-react";
 import { describeFlowMessage, type EvidenceStep } from "@/lib/code-evidence";
@@ -20,6 +21,7 @@ function visibleIndices(count: number, selected: number): number[] {
 }
 
 export function FlowPath({ steps, selected, rowPrefix, onSelect, onInspect }: Props) {
+  const { t } = useI18n();
   const path = useRef<HTMLOListElement>(null);
   if (!steps.length) return null;
   const visible = visibleIndices(steps.length, selected);
@@ -45,31 +47,31 @@ export function FlowPath({ steps, selected, rowPrefix, onSelect, onInspect }: Pr
 
   return <div className={styles.path}>
     <div className={styles.summary}>
-      <span>{steps.length} {steps.length === 1 ? "step" : "steps"}{files.size > 0 && ` · ${files.size} ${files.size === 1 ? "file" : "files"}`}</span>
-      {steps.length > visible.length && <span>{visible.length} steps shown in diagram</span>}
+      <span>{t(steps.length === 1 ? "{count} step" : "{count} steps", { count: steps.length })}{files.size > 0 && " · " + t(files.size === 1 ? "{count} file" : "{count} files", {count: files.size})}</span>
+      {steps.length > visible.length && <span>{t("{count} steps shown in diagram", {count: visible.length})}</span>}
     </div>
-    <ol ref={path} aria-label="Recorded flow path" className={styles.track}>
+    <ol ref={path} aria-label={t("Recorded flow path")} className={styles.track}>
       {visible.flatMap((index, position) => {
         const previous = visible[position - 1] ?? -1;
         const skipped = index - previous - 1;
         const step = steps[index];
         const label = describeFlowMessage(step.message).label || "Recorded step";
-        const basename = step.file.split(/[\\/]/).at(-1) || "Unknown file";
+        const basename = step.file.split(/[\\/]/).at(-1) || t("Unknown file");
         const file = (names.get(basename) ?? 0) > 1 ? step.file : basename;
         const Icon = label === "Source" ? ArrowUpFromLine : label === "Sink" ? ArrowDownToLine : CornerDownRight;
         return [
           skipped > 0 && <li className={styles.gap} key={"gap-" + previous}>
-            <button type="button" aria-label={`Show step ${previous + 2} of ${skipped} omitted ${skipped === 1 ? "step" : "steps"}`}
-              title="Show omitted steps" onClick={() => selectInDiagram(previous + 1)}>+{skipped} {skipped === 1 ? "step" : "steps"}</button>
+            <button type="button" aria-label={t(skipped === 1 ? "Show step {index} of {count} omitted step" : "Show step {index} of {count} omitted steps", {index: previous + 2, count: skipped})}
+              title={t("Show omitted steps")} onClick={() => selectInDiagram(previous + 1)}>+{t(skipped === 1 ? "{count} step" : "{count} steps", {count: skipped})}</button>
           </li>,
           <li key={index} className={styles.step}>
             {position > 0 && !skipped && <ArrowRight aria-hidden className={styles.connector} />}
             <button type="button" data-step-index={index} aria-pressed={selected === index} aria-controls={rowPrefix + index}
-              aria-label={`Inspect step ${index + 1}, ${label}, ${step.file || "Unknown file"}, line ${step.line}`}
+              aria-label={t("Inspect step {index}, {label}, {file}, line {line}", {index: index + 1, label: t(label), file: step.file || t("Unknown file"), line: step.line})}
               title={step.file || undefined} onKeyDown={(event) => move(event, index)} onClick={() => onInspect(index)}>
-              <span className={styles.label}><Icon aria-hidden /><span>{label}</span></span>
+              <span className={styles.label}><Icon aria-hidden /><span>{t(label)}</span></span>
               <span className={styles.location}>{file}<span> · L{step.line}</span></span>
-              <span className={styles.number}>Step {index + 1}</span>
+              <span className={styles.number}>{t("Step {index}", {index: index + 1})}</span>
             </button>
           </li>,
         ];

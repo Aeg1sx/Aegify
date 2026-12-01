@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState } from "react";
 import { GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function RepoConnector({
   error: string;
   onReload?: () => void;
 }) {
+  const { t } = useI18n();
   const [directory, setDirectory] = useState<Directory | null>(null);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
@@ -82,12 +84,12 @@ export function RepoConnector({
         showCloseButton={!busy}
       >
         <DialogHeader className="text-left">
-          <DialogTitle>Connect repository</DialogTitle>
-          <DialogDescription>Choose the GitHub or GitLab repository for source scans.</DialogDescription>
+          <DialogTitle>{t("Connect repository")}</DialogTitle>
+          <DialogDescription>{t("Choose the GitHub or GitLab repository for source scans.")}</DialogDescription>
         </DialogHeader>
         {!directory && !loadError && (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading repositories…
+            {t("Loading repositories…")}
           </p>
         )}
         {loadError && (
@@ -108,14 +110,14 @@ export function RepoConnector({
             disabled={busy}
             onClick={() => setAttempt((value) => value + 1)}
           >
-            Retry listing
+            {t("Retry listing")}
           </Button>
         )}
         {directory &&
           (hasProvider ? (
             <>
               <label className="grid gap-1.5 text-sm font-medium">
-                Search repositories on this page
+                {t("Search repositories on this page")}
                 <Input
                   type="search"
                   className="h-11"
@@ -124,7 +126,7 @@ export function RepoConnector({
                 />
               </label>
               {repos.length ? (
-                <ul aria-label="Available repositories" className="max-h-64 divide-y overflow-auto border-y">
+                <ul aria-label={t("Available repositories")} className="max-h-64 divide-y overflow-auto border-y">
                   {repos.map((repo) => (
                     <li key={repo.id}>
                       <button
@@ -159,26 +161,26 @@ export function RepoConnector({
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Sign in with GitHub or GitLab to choose a repository.
+              {t("Sign in with GitHub or GitLab to choose a repository.")}
             </p>
           ))}
         {(pages.length > 1 || directory?.next?.github || directory?.next?.gitlab) && (
-          <nav aria-label="Repository pages" className="flex flex-wrap gap-2">
+          <nav aria-label={t("Repository pages")} className="flex flex-wrap gap-2">
             {pages.length > 1 && <Button type="button" variant="outline" className="min-h-11"
-              disabled={busy} onClick={() => setPages((history) => history.slice(0, -1))}>Previous repositories</Button>}
+              disabled={busy} onClick={() => setPages((history) => history.slice(0, -1))}>{t("Previous repositories")}</Button>}
             {(["github", "gitlab"] as const).map((provider) => {
               const next = directory?.next?.[provider];
               if (!next) return null;
               return <Button key={provider} type="button" variant="outline" className="min-h-11" disabled={busy || !!onReload}
                 onClick={() => setPages((history) => [...history, "/api/repos?provider=" + provider + "&start=" + next])}>
-                Next {provider === "github" ? "GitHub" : "GitLab"} repositories
+                {t("Next")} {provider === "github" ? "GitHub" : "GitLab"} {t("repositories")}
               </Button>;
             })}
           </nav>
         )}
         {busy && (
           <p role="status" className="text-sm">
-            Connecting repository…
+            {t("Connecting repository…")}
           </p>
         )}
         {error && (
@@ -188,7 +190,7 @@ export function RepoConnector({
         )}
         {onReload && (
           <Button type="button" variant="outline" className="min-h-11" onClick={onReload}>
-            Reload project
+            {t("Reload project")}
           </Button>
         )}
       </DialogContent>

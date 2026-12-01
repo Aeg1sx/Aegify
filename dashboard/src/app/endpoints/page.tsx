@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { replaceHistorySearch, useHistorySearch } from "@/lib/use-history-search";
 import Link from "next/link";
@@ -64,8 +65,9 @@ function repository(ep: Endpoint) {
 }
 
 function Routes({ records }: { records: Endpoint[] }) {
+  const { t } = useI18n();
   return (
-    <ul className="divide-y" aria-label="Endpoint records">
+    <ul className="divide-y" aria-label={t("Endpoint records")}>
       {records.map((ep) => {
         const evidence = [];
         if (ep.calledByFrontend)
@@ -108,7 +110,7 @@ function Routes({ records }: { records: Endpoint[] }) {
               <div className="space-y-1 text-xs text-muted-foreground">
                 <p className="flex items-center gap-1.5">
                   {ep.authRequired && <ShieldCheck aria-hidden className="size-3.5 shrink-0 text-primary" />}
-                  {ep.authRequired ? "Auth signal recorded" : "No auth signal recorded"}
+                  {ep.authRequired ? t("Auth signal recorded") : t("No auth signal recorded")}
                 </p>
                 {evidence.length > 0 && <p>{evidence.join(" · ")}</p>}
               </div>
@@ -121,11 +123,12 @@ function Routes({ records }: { records: Endpoint[] }) {
 }
 
 export default function EndpointsPage() {
+  const { t } = useI18n();
   return (
     <Suspense
       fallback={
         <p className="p-5 text-sm text-muted-foreground" role="status">
-          Loading endpoints…
+          {t("Loading endpoints…")}
         </p>
       }
     >
@@ -135,6 +138,7 @@ export default function EndpointsPage() {
 }
 
 function InventoryView() {
+  const { locale, t } = useI18n();
   const search = useHistorySearch();
   const framework = search.get("framework") || "";
   const method = search.get("method") || "";
@@ -241,31 +245,31 @@ function InventoryView() {
   return (
     <div className="@container/inventory min-w-0 space-y-5">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-        <h1 className="workbench-title">Endpoints</h1>
+        <h1 className="workbench-title">{t("Endpoints")}</h1>
         <Link
           href="/api-specs"
           className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline"
         >
-          API specifications <ArrowRight aria-hidden className="size-4" />
+          {t("API specifications")} <ArrowRight aria-hidden className="size-4" />
         </Link>
         {current && (
           <p className="col-span-full flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span>
-              {records.length.toLocaleString()} {allRecords ? "route record" : "route"}
+              {records.length.toLocaleString(locale)} {allRecords ? "route record" : "route"}
               {records.length === 1 ? "" : "s"}
             </span>
             <span aria-hidden>·</span>
-            <span>{authSignals.toLocaleString()} with auth signals</span>
+            <span>{authSignals.toLocaleString(locale)} with auth signals</span>
             <span aria-hidden>·</span>
-            <span>{linked.toLocaleString()} with linked evidence</span>
+            <span>{linked.toLocaleString(locale)} with linked evidence</span>
           </p>
         )}
       </header>
 
-      <section aria-label="Endpoint inventory" className="workbench-panel">
+      <section aria-label={t("Endpoint inventory")} className="workbench-panel">
         <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5">
           <label className="relative min-w-0 basis-full @lg/inventory:flex-1">
-            <span className="sr-only">Search endpoints</span>
+            <span className="sr-only">{t("Search endpoints")}</span>
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -274,7 +278,7 @@ function InventoryView() {
               type="search"
               value={query}
               onChange={(event) => update({ q: event.target.value })}
-              placeholder="Search path, handler, or repository…"
+              placeholder={t("Search path, handler, or repository…")}
               className="h-11 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm"
             />
           </label>
@@ -287,11 +291,11 @@ function InventoryView() {
             onClick={() => setFiltersOpen(!filtersOpen)}
           >
             <SlidersHorizontal aria-hidden />
-            Filters{applied ? " (" + applied + ")" : ""}
+            {t("Filters")}{applied ? " (" + applied + ")" : ""}
           </Button>
           <div
             role="group"
-            aria-label="Group endpoints"
+            aria-label={t("Group endpoints")}
             className="inline-flex min-w-0 rounded-md border bg-background p-0.5"
           >
             {(["routes", "files"] as const).map((option) => (
@@ -302,7 +306,7 @@ function InventoryView() {
                 onClick={() => update({ view: option === "files" ? option : "" })}
                 className="min-h-10 rounded-sm px-2.5 text-sm text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground"
               >
-                {option === "routes" ? "Routes" : "By file"}
+                {option === "routes" ? t("Routes") : "By file"}
               </button>
             ))}
           </div>
@@ -310,51 +314,51 @@ function InventoryView() {
         <div id="endpoint-filters" hidden={!filtersOpen} className="border-b bg-muted/30 px-4 py-3 sm:px-5">
           <div className="grid grid-cols-1 gap-3 @sm/inventory:grid-cols-2 @3xl/inventory:grid-cols-4">
             <label className="grid gap-1.5 text-xs text-muted-foreground">
-              Framework
+              {t("Framework")}
               <select
                 className={selectStyle}
                 value={framework}
                 onChange={(e) => update({ framework: e.target.value })}
               >
-                <option value="">All frameworks</option>
+                <option value="">{t("All frameworks")}</option>
                 {frameworks.map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">
-              HTTP method
+              {t("HTTP method")}
               <select
                 className={selectStyle}
                 value={method}
                 onChange={(e) => update({ method: e.target.value })}
               >
-                <option value="">All methods</option>
+                <option value="">{t("All methods")}</option>
                 {["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ALL"].map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">
-              Authentication
+              {t("Authentication")}
               <select className={selectStyle} value={auth} onChange={(e) => update({ auth: e.target.value })}>
-                <option value="">All auth states</option>
-                <option value="true">Auth signal recorded</option>
-                <option value="false">No auth signal recorded</option>
+                <option value="">{t("All auth states")}</option>
+                <option value="true">{t("Auth signal recorded")}</option>
+                <option value="false">{t("No auth signal recorded")}</option>
               </select>
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">
-              Linked evidence
+              {t("Linked evidence")}
               <select
                 className={selectStyle}
                 value={exposure}
                 onChange={(e) => update({ evidence: e.target.value })}
               >
-                <option value="">All evidence</option>
-                <option value="frontend">Frontend calls</option>
-                <option value="gateway">Gateway routes</option>
-                <option value="runtime">Runtime observations</option>
-                <option value="unlinked">No linked evidence</option>
+                <option value="">{t("All evidence")}</option>
+                <option value="frontend">{t("Frontend calls")}</option>
+                <option value="gateway">{t("Gateway routes")}</option>
+                <option value="runtime">{t("Runtime observations")}</option>
+                <option value="unlinked">{t("No linked evidence")}</option>
               </select>
             </label>
           </div>
@@ -364,7 +368,7 @@ function InventoryView() {
               checked={allRecords}
               onChange={(e) => update({ all: e.target.checked ? "1" : "" })}
             />
-            Include all scan records{current ? " (" + current.totalUnfiltered.toLocaleString() + ")" : ""}
+            {t("Include all scan records")}{current ? " (" + current.totalUnfiltered.toLocaleString(locale) + ")" : ""}
           </label>
         </div>
         {applied > 0 && (
@@ -373,16 +377,16 @@ function InventoryView() {
             onClick={reset}
             className="mx-4 min-h-11 text-sm text-primary hover:underline sm:mx-5"
           >
-            Clear filters
+            {t("Clear filters")}
           </button>
         )}
         {current === undefined ? (
           <p className="p-5 text-sm text-muted-foreground" role="status">
-            Loading endpoints…
+            {t("Loading endpoints…")}
           </p>
         ) : current === null ? (
           <div className="p-5" role="alert">
-            <p className="text-sm">Couldn’t load endpoint records.</p>
+            <p className="text-sm">{t("Couldn’t load endpoint records.")}</p>
             <button
               className="min-h-11 text-sm font-medium text-primary hover:underline"
               onClick={() => {
@@ -390,7 +394,7 @@ function InventoryView() {
                 setAttempt((n) => n + 1);
               }}
             >
-              Retry
+              {t("Retry")}
             </button>
           </div>
         ) : !records.length ? (
@@ -400,7 +404,7 @@ function InventoryView() {
             </h2>
             {query.trim() && applied === 0 && (
               <button type="button" onClick={reset} className="min-h-11 text-sm text-primary hover:underline">
-                Clear search
+                {t("Clear search")}
               </button>
             )}
             {!filtering && (
@@ -420,9 +424,9 @@ function InventoryView() {
                 columns
               }
             >
-              <span>Method and path</span>
-              <span>Source</span>
-              <span>Recorded evidence</span>
+              <span>{t("Method and path")}</span>
+              <span>{t("Source")}</span>
+              <span>{t("Recorded evidence")}</span>
             </div>
             <Routes records={records} />
           </>
@@ -438,18 +442,18 @@ function InventoryView() {
                   className="min-h-11 hover:underline"
                   onClick={() => setExpanded(new Set(files.map(([id]) => id)))}
                 >
-                  Expand all
+                  {t("Expand all")}
                 </button>
                 <button
                   type="button"
                   className="min-h-11 hover:underline"
                   onClick={() => setExpanded(new Set())}
                 >
-                  Collapse all
+                  {t("Collapse all")}
                 </button>
               </div>
             </div>
-            <ul className="divide-y" aria-label="Source groups">
+            <ul className="divide-y" aria-label={t("Source groups")}>
               {files.map(([id, entries]) => {
                 const first = entries[0];
                 const open = expanded.has(id);

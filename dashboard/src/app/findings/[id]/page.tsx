@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -195,10 +196,11 @@ function assignmentTags(value: string | undefined): string | null {
 }
 
 function WorkflowError({ message, busy, reload }: { message: string; busy: boolean; reload: () => void }) {
+  const { t } = useI18n();
   return <div role="alert" className="mt-3 space-y-2 text-sm">
     <p className="text-destructive">{message}</p>
-    <p className="text-muted-foreground">Reloading replaces unsaved triage and assignment drafts.</p>
-    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={reload}>Reload latest</Button>
+    <p className="text-muted-foreground">{t("Reloading replaces unsaved triage and assignment drafts.")}</p>
+    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={reload}>{t("Reload latest")}</Button>
   </div>;
 }
 
@@ -208,6 +210,7 @@ export default function FindingDetailPage() {
 }
 
 function FindingDetailRecord({ id }: { id: string }) {
+  const { locale, t } = useI18n();
   const search = useSearchParams();
   const [finding, setFinding] = useState<FindingDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -701,11 +704,11 @@ function FindingDetailRecord({ id }: { id: string }) {
   );
 
   const listQuery = search.size ? "?" + filterQuery(findingFilters(new URLSearchParams(search.toString()))) : "";
-  if (loadError || (!loading && !finding)) return <div className="workbench-panel space-y-4 p-6"><p role="alert">{loadError || "Finding not found."}</p><Link href={"/findings" + listQuery} className="text-sm text-primary">Back to findings →</Link></div>;
+  if (loadError || (!loading && !finding)) return <div className="workbench-panel space-y-4 p-6"><p role="alert">{loadError || t("Finding not found.")}</p><Link href={"/findings" + listQuery} className="text-sm text-primary">{t("Back to findings →")}</Link></div>;
   if (loading || !finding) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
-        <div className="animate-pulse text-muted-foreground">Loading...</div>
+        <div className="animate-pulse text-muted-foreground">{t("Loading...")}</div>
       </div>
     );
   }
@@ -741,14 +744,14 @@ function FindingDetailRecord({ id }: { id: string }) {
     <div className="space-y-6">
       <header>
         <div className="finding-record-tools no-print">
-          <Link href={"/findings" + listQuery} aria-label="Back to findings">
-            <ArrowLeft aria-hidden className="size-4" />Findings
+          <Link href={"/findings" + listQuery} aria-label={t("Back to findings")}>
+            <ArrowLeft aria-hidden className="size-4" />{t("Findings")}
           </Link>
           <div className="flex items-center gap-x-3 sm:gap-x-5">
-            <Link href={`/findings/${finding.id}/report`} aria-label="Open finding report">
-              Report<ArrowUpRight aria-hidden className="size-3.5" />
+            <Link href={`/findings/${finding.id}/report`} aria-label={t("Open finding report")}>
+              {t("Report")}<ArrowUpRight aria-hidden className="size-3.5" />
             </Link>
-            <a href={`/api/findings/${finding.id}/report`} aria-label="Download Markdown">
+            <a href={`/api/findings/${finding.id}/report`} aria-label={t("Download Markdown")}>
               <Download aria-hidden className="size-3.5" />Markdown
             </a>
           </div>
@@ -763,9 +766,9 @@ function FindingDetailRecord({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <StatusBadge status={finding.workflow?.status || finding.status} />
-          <span className="border-l pl-3">{EVIDENCE_LABELS[finding.evidenceState] || "Unclassified evidence"}</span>
+          <span className="border-l pl-3">{t(EVIDENCE_LABELS[finding.evidenceState] || "Unclassified evidence")}</span>
           {finding.disposition && <span className="capitalize">{finding.disposition}</span>}
-          <a href="#triage-heading" className="ml-auto inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline xl:hidden">Triage<ArrowDown aria-hidden className="size-3.5" /></a>
+          <a href="#triage-heading" className="ml-auto inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline xl:hidden">{t("Triage")}<ArrowDown aria-hidden className="size-3.5" /></a>
         </div>
       </header>
 
@@ -773,33 +776,33 @@ function FindingDetailRecord({ id }: { id: string }) {
       <EvidenceWorkbench key={finding.id} finding={{ ...finding, owner: finding.workflow?.owner ?? finding.owner }} />
 
       <section className="finding-decision" aria-labelledby="triage-heading">
-        <h2 id="triage-heading" tabIndex={-1} className="scroll-mt-4 text-lg font-semibold tracking-tight">Triage decision</h2>
-        {!finding.isCurrent && finding.workflow?.scope === "identity" && <p className="mt-3 text-sm text-muted-foreground">This earlier scan recorded {finding.status.replaceAll("_", " ")} with {finding.owner || "no assigned owner"}. The decision below applies to the current issue.</p>}
+        <h2 id="triage-heading" tabIndex={-1} className="scroll-mt-4 text-lg font-semibold tracking-tight">{t("Triage decision")}</h2>
+        {!finding.isCurrent && finding.workflow?.scope === "identity" && <p className="mt-3 text-sm text-muted-foreground">{t("This earlier scan recorded {status} with {owner}. The decision below applies to the current issue.", { status: t(finding.status.replaceAll("_", " ")), owner: finding.owner || t("no assigned owner") })}</p>}
         {mayTriage ? <form className="mt-4 space-y-4" onChange={() => setTriageNotice("")} onSubmit={(event) => { event.preventDefault(); void saveTriage(); }}>
           <div className="finding-decision-fields">
-            <label className="grid gap-1.5 text-sm font-medium">Status
-              <select aria-label="Triage status" className="workbench-select min-h-11 w-full font-normal" disabled={!canEditTriage} value={triageStatus} onChange={(event) => setTriageStatus(event.target.value)}>
-                {findingStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            <label className="grid gap-1.5 text-sm font-medium">{t("Status")}
+              <select aria-label={t("Triage status")} className="workbench-select min-h-11 w-full font-normal" disabled={!canEditTriage} value={triageStatus} onChange={(event) => setTriageStatus(event.target.value)}>
+                {findingStatusOptions.map(({ value, label }) => <option key={value} value={value}>{value === "open" && locale === "ko" ? t("open") : t(label)}</option>)}
               </select>
             </label>
-            {finding.workflow?.scope === "identity" && <label className="grid gap-1.5 text-sm font-medium">Expiry date
-              <input type="date" aria-label="Triage expiry" className="workbench-select min-h-11 w-full min-w-0 font-normal" disabled={!canEditTriage} value={triageExpiresAt} onChange={(event) => setTriageExpiresAt(event.target.value)} />
+            {finding.workflow?.scope === "identity" && <label className="grid gap-1.5 text-sm font-medium">{t("Expiry date")}
+              <input type="date" aria-label={t("Triage expiry")} className="workbench-select min-h-11 w-full min-w-0 font-normal" disabled={!canEditTriage} value={triageExpiresAt} onChange={(event) => setTriageExpiresAt(event.target.value)} />
             </label>}
           </div>
-          <label className="grid max-w-3xl gap-1.5 text-sm font-medium">Decision rationale{reasonRequired ? " (required)" : ""}
-            <textarea aria-label="Triage rationale" className="min-h-16 w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-base font-normal sm:text-sm" disabled={!canEditTriage} required={reasonRequired} maxLength={4000} rows={2} value={triageReason} onChange={(event) => setTriageReason(event.target.value)} />
+          <label className="grid max-w-3xl gap-1.5 text-sm font-medium">{t("Decision rationale")}{reasonRequired ? t(" (required)") : ""}
+            <textarea aria-label={t("Triage rationale")} className="min-h-16 w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-base font-normal sm:text-sm" disabled={!canEditTriage} required={reasonRequired} maxLength={4000} rows={2} value={triageReason} onChange={(event) => setTriageReason(event.target.value)} />
           </label>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" className="min-h-11" disabled={!canEditTriage}>Save decision</Button>
+            <Button type="submit" className="min-h-11" disabled={!canEditTriage}>{t("Save decision")}</Button>
             <span role="status" className="text-sm text-muted-foreground">{triageNotice}</span>
           </div>
           {triageError && <WorkflowError message={triageError} busy={updating} reload={() => reloadWorkflow().catch((error) => setTriageError(error instanceof Error ? error.message : "Unable to reload finding."))} />}
         </form> : <>
-          <p className="mt-1 text-xs text-muted-foreground">Read-only access</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("Read-only access")}</p>
           <dl className="saved-workflow mt-4 grid gap-4">
-            <div><dt>Status</dt><dd><StatusBadge status={assignment.status} /></dd></div>
-            <div><dt>Decision rationale</dt><dd className="whitespace-pre-wrap">{finding.workflow?.reason || finding.identity?.triageReason || "No rationale recorded"}</dd></div>
-            {finding.workflow?.expiresAt && <div><dt>Expires</dt><dd><time dateTime={finding.workflow.expiresAt}>{finding.workflow.expiresAt.slice(0, 10)}</time></dd></div>}
+            <div><dt>{t("Status")}</dt><dd><StatusBadge status={assignment.status} /></dd></div>
+            <div><dt>{t("Decision rationale")}</dt><dd className="whitespace-pre-wrap">{finding.workflow?.reason || finding.identity?.triageReason || t("No rationale recorded")}</dd></div>
+            {finding.workflow?.expiresAt && <div><dt>{t("Expires")}</dt><dd><time dateTime={finding.workflow.expiresAt}>{finding.workflow.expiresAt.slice(0, 10)}</time></dd></div>}
           </dl>
         </>}
       </section>
@@ -807,36 +810,36 @@ function FindingDetailRecord({ id }: { id: string }) {
 
       <section className="finding-assignment" aria-labelledby="assignment-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="assignment-heading" className="text-lg font-semibold tracking-tight">Assignment</h2>
+            <h2 id="assignment-heading" className="text-lg font-semibold tracking-tight">{t("Assignment")}</h2>
             {assignment.ticketUrl ? (
               <a href={assignment.ticketUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
-                <TicketCheck aria-hidden className="size-4" />{assignment.ticketKey || "Open Jira ticket"}<ExternalLink aria-hidden className="size-3.5" />
+                <TicketCheck aria-hidden className="size-4" />{assignment.ticketKey || t("Open Jira ticket")}<ExternalLink aria-hidden className="size-3.5" />
               </a>
             ) : mayTriage && (
               <Button variant="ghost" size="sm" className="min-h-11 text-primary" onClick={createJiraTicket} disabled={!canEditTriage || jiraCreating}>
                 {jiraCreating ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <TicketCheck aria-hidden className="size-4" />}
-                Create Jira ticket
+                {t("Create Jira ticket")}
               </Button>
             )}
           </div>
-          {finding.workflow?.needsReview && <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Historical assignments need review.{mayTriage && " Check the previous scans before saving the current owner and delivery details."}</p>}
+          {finding.workflow?.needsReview && <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{t("Historical assignments need review.")}{mayTriage && t(" Check the previous scans before saving the current owner and delivery details.")}</p>}
           {mayTriage ? <form onChange={() => setAssignmentNotice("")} onSubmit={(event) => { event.preventDefault(); void saveManagement(); }}>
             <div className="assignment-fields">
-              <label>Owner or team<input value={owner} disabled={!canEditTriage} maxLength={200} onChange={(event) => setOwner(event.target.value)} aria-label="Finding owner" /></label>
-              <label>Priority<select value={priority} disabled={!canEditTriage} onChange={(event) => setPriority(event.target.value)} aria-label="Remediation priority">
-                <option value="">Unspecified</option><option value="p0">P0</option><option value="p1">P1</option><option value="p2">P2</option><option value="p3">P3</option>
+              <label>{t("Owner or team")}<input value={owner} disabled={!canEditTriage} maxLength={200} onChange={(event) => setOwner(event.target.value)} aria-label={t("Finding owner")} /></label>
+              <label>{t("Priority")}<select value={priority} disabled={!canEditTriage} onChange={(event) => setPriority(event.target.value)} aria-label={t("Remediation priority")}>
+                <option value="">{t("Unspecified")}</option><option value="p0">P0</option><option value="p1">P1</option><option value="p2">P2</option><option value="p3">P3</option>
               </select></label>
-              <label>Due date<input type="date" value={dueAt} disabled={!canEditTriage} onChange={(event) => setDueAt(event.target.value)} aria-label="Remediation due date" /></label>
-              <label>Tags <span className="sr-only" id="tag-format">Separate tags with commas.</span><input value={tags} disabled={!canEditTriage} placeholder="api, auth" onChange={(event) => setTags(event.target.value)} aria-label="Finding tags" aria-describedby="tag-format" /></label>
-              <Button type="submit" variant="outline" className="min-h-11 justify-self-start" disabled={!canEditTriage || jiraCreating}>{finding.workflow?.needsReview ? "Save reviewed assignment" : "Save assignment"}</Button>
+              <label>{t("Due date")}<input type="date" value={dueAt} disabled={!canEditTriage} onChange={(event) => setDueAt(event.target.value)} aria-label={t("Remediation due date")} /></label>
+              <label>{t("Tags")} <span className="sr-only" id="tag-format">{t("Separate tags with commas.")}</span><input value={tags} disabled={!canEditTriage} placeholder="api, auth" onChange={(event) => setTags(event.target.value)} aria-label={t("Finding tags")} aria-describedby="tag-format" /></label>
+              <Button type="submit" variant="outline" className="min-h-11 justify-self-start" disabled={!canEditTriage || jiraCreating}>{finding.workflow?.needsReview ? t("Save reviewed assignment") : t("Save assignment")}</Button>
             </div>
             <p aria-live="polite" className="mt-2 text-sm text-muted-foreground empty:mt-0">{assignmentNotice}</p>
             {assignmentError && <WorkflowError message={assignmentError} busy={updating || jiraCreating} reload={() => reloadWorkflow().catch((error) => setAssignmentError(error instanceof Error ? error.message : "Unable to reload finding."))} />}
           </form> : <dl className="saved-workflow grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div><dt>Owner or team</dt><dd>{assignment.owner || "Unassigned"}</dd></div>
-            <div><dt>Priority</dt><dd>{assignment.priority?.toUpperCase() || "Unspecified"}</dd></div>
-            <div><dt>Due date</dt><dd>{assignment.dueAt ? <time dateTime={assignment.dueAt}>{assignment.dueAt.slice(0, 10)}</time> : "No due date"}</dd></div>
-            <div><dt>Tags</dt><dd>{savedTags === null ? "Unavailable" : savedTags || "None"}</dd></div>
+            <div><dt>{t("Owner or team")}</dt><dd>{assignment.owner || t("Unassigned")}</dd></div>
+            <div><dt>{t("Priority")}</dt><dd>{assignment.priority?.toUpperCase() || t("Unspecified")}</dd></div>
+            <div><dt>{t("Due date")}</dt><dd>{assignment.dueAt ? <time dateTime={assignment.dueAt}>{assignment.dueAt.slice(0, 10)}</time> : t("No due date")}</dd></div>
+            <div><dt>{t("Tags")}</dt><dd>{savedTags === null ? t("Unavailable") : savedTags || t("None")}</dd></div>
           </dl>}
       </section>
 
@@ -845,25 +848,25 @@ function FindingDetailRecord({ id }: { id: string }) {
           {!configuration && <ApiContractPanel contexts={finding.apiContractContext || []} scanId={finding.scanId} />}
           {!configuration && <section aria-labelledby="nearby-calls-heading">
             <header className="finding-section-heading">
-              <h2 id="nearby-calls-heading">Nearby calls</h2>
+              <h2 id="nearby-calls-heading">{t("Nearby calls")}</h2>
               <button type="button" className="finding-action" aria-controls="nearby-calls" aria-expanded={showGraph}
                 onClick={() => showGraph ? setShowGraph(false) : void loadGraph()} aria-disabled={graphLoading}>
-                {graphLoading ? "Loading calls…" : showGraph ? "Hide calls" : graphError ? "Retry calls" : "Load calls"}
+                {graphLoading ? t("Loading calls…") : showGraph ? t("Hide calls") : graphError ? t("Retry calls") : t("Load calls")}
               </button>
             </header>
-            {graphError && <p role="alert" className="mt-2 text-sm text-destructive">Nearby calls could not be loaded.</p>}
+            {graphError && <p role="alert" className="mt-2 text-sm text-destructive">{t("Nearby calls could not be loaded.")}</p>}
             <div id="nearby-calls" hidden={!showGraph}>
               {showGraph && graphNodes.length === 0 && (
-                <p role="status" className="mt-3 text-sm text-muted-foreground">No call graph nodes recorded for this file.</p>
+                <p role="status" className="mt-3 text-sm text-muted-foreground">{t("No call graph nodes recorded for this file.")}</p>
               )}
               {showGraph && graphNodes.length > 0 && (
                 <div className="space-y-2">
-                  <div className="graph-zoom mt-2 flex w-fit" role="group" aria-label="Graph zoom">
+                  <div className="graph-zoom mt-2 flex w-fit" role="group" aria-label={t("Graph zoom")}>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => graphRef.current?.zoom(1.5, 300)}
-                      aria-label="Zoom in"
+                      aria-label={t("Zoom in")}
                     >
                       <ZoomIn className="h-4 w-4" />
                     </Button>
@@ -871,7 +874,7 @@ function FindingDetailRecord({ id }: { id: string }) {
                       variant="ghost"
                       size="sm"
                       onClick={() => graphRef.current?.zoom(0.67, 300)}
-                      aria-label="Zoom out"
+                      aria-label={t("Zoom out")}
                     >
                       <ZoomOut className="h-4 w-4" />
                     </Button>
@@ -879,7 +882,7 @@ function FindingDetailRecord({ id }: { id: string }) {
                       variant="ghost"
                       size="sm"
                       onClick={() => graphRef.current?.zoomToFit(400, 40)}
-                      aria-label="Fit graph to view"
+                      aria-label={t("Fit graph to view")}
                     >
                       <Maximize2 className="h-4 w-4" />
                     </Button>
@@ -890,8 +893,8 @@ function FindingDetailRecord({ id }: { id: string }) {
                       <input
                         value={graphQuery}
                         onChange={(event) => setGraphQuery(event.target.value)}
-                        placeholder="Search symbol or file"
-                        aria-label="Search graph symbols or files"
+                        placeholder={t("Search symbol or file")}
+                        aria-label={t("Search graph symbols or files")}
                         className="workbench-select min-h-11 w-full pl-9 text-sm"
                       />
                     </label>
@@ -899,13 +902,13 @@ function FindingDetailRecord({ id }: { id: string }) {
                       value={graphType}
                       onChange={(event) => setGraphType(event.target.value)}
                       className="workbench-select min-h-11 max-w-full text-sm"
-                      aria-label="Filter graph by node type"
+                      aria-label={t("Filter graph by node type")}
                     >
-                      <option value="all">All node types</option>
-                      <option value="entry_point">Entry points</option>
-                      <option value="sink">Sinks</option>
-                      <option value="module">Modules</option>
-                      <option value="function">Functions</option>
+                      <option value="all">{t("All node types")}</option>
+                      <option value="entry_point">{t("Entry points")}</option>
+                      <option value="sink">{t("Sinks")}</option>
+                      <option value="module">{t("Modules")}</option>
+                      <option value="function">{t("Functions")}</option>
                     </select>
                     <Button
                       size="sm"
@@ -914,7 +917,7 @@ function FindingDetailRecord({ id }: { id: string }) {
                       aria-pressed={focusEvidencePath}
                       className="min-h-11 gap-1 text-sm"
                     >
-                      <Focus className="h-3.5 w-3.5" />Evidence path
+                      <Focus className="h-3.5 w-3.5" />{t("Evidence path")}
                     </Button>
                   </div>
                 <div ref={containerRef} className="relative min-w-0 overflow-hidden border border-border bg-card">
@@ -961,54 +964,54 @@ function FindingDetailRecord({ id }: { id: string }) {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs text-muted-foreground border-t border-border">
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
-                      Finding
+                      {t("Finding")}
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
-                      Entry Point
+                      {t("Entry Point")}
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-red-400 inline-block" />
-                      Sink
+                      {t("Sink")}
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block" />
-                      Module
+                      {t("Module")}
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-slate-500 inline-block" />
-                      Function
+                      {t("Function")}
                     </span>
                     <span className="ml-auto">
-                      {graphData.nodes.length}/{graphNodes.length} nodes, {graphData.links.length} edges
-                      {graphCapped && <span className="text-amber-500 ml-1">(truncated)</span>}
+                      {t("{shown}/{total} nodes, {edges} edges", {shown: graphData.nodes.length, total: graphNodes.length, edges: graphData.links.length})}
+                      {graphCapped && <span className="text-amber-500 ml-1">{t("(truncated)")}</span>}
                     </span>
                   </div>
                 </div>
                 </div>
               )}
             </div>
-            <Link href={`/graph/${finding.scanId}`} className="finding-action">Full scan graph<ArrowUpRight aria-hidden className="size-3.5" /></Link>
+            <Link href={`/graph/${finding.scanId}`} className="finding-action">{t("Full scan graph")}<ArrowUpRight aria-hidden className="size-3.5" /></Link>
           </section>}
 
           <section aria-labelledby="model-review-heading">
             <header className="finding-section-heading">
-              <h2 id="model-review-heading">Model review</h2>
+              <h2 id="model-review-heading">{t("Model review")}</h2>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <select
-                  aria-label="Review language"
+                  aria-label={t("Review language")}
                   value={analysisLang}
                   onChange={(event) => setAnalysisLang(event.target.value)}
                   className="workbench-select min-h-11"
                 >
-                  <option value="en">English</option>
+                  <option value="en">{t("English")}</option>
                   <option value="ko">한국어</option>
                   <option value="ja">日本語</option>
                   <option value="zh">中文</option>
                 </select>
                 <Button variant="outline" size="sm" className="min-h-11" onClick={runAnalysis} disabled={analyzing}>
                   {analyzing && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                  {analyzing ? "Reviewing…" : llmResult || batchResult ? "Run again" : "Run review"}
+                  {analyzing ? t("Reviewing…") : llmResult || batchResult ? t("Run again") : t("Run review")}
                 </Button>
               </div>
             </header>
@@ -1022,7 +1025,7 @@ function FindingDetailRecord({ id }: { id: string }) {
 
               {analyzing && (
                 <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-                  Waiting for the model’s review…
+                  {t("Waiting for the model’s review…")}
                 </div>
               )}
 
@@ -1030,28 +1033,28 @@ function FindingDetailRecord({ id }: { id: string }) {
               {batchResult && !llmResult && (
                 <div className="space-y-3 mb-4 p-3 rounded-md border border-border bg-muted/30">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-                    <span className="font-semibold">{batchResult.isFalsePositive ? "Likely false positive" : "Needs human review"}</span>
+                    <span className="font-semibold">{batchResult.isFalsePositive ? t("Likely false positive") : t("Needs human review")}</span>
                     {batchResult.adjustedSeverity && <SeverityBadge severity={batchResult.adjustedSeverity} />}
                     <span className="text-xs text-muted-foreground">
-                      Legacy batch review{batchResult.mode && ` · ${batchResult.mode}`}
+                      {t("Legacy batch review")}{batchResult.mode && ` · ${batchResult.mode}`}
                       {batchResult.isFalsePositive && batchResult.confidence !== null && ` · ${Math.round(batchResult.confidence * 100)}% model estimate`}
                     </span>
                   </div>
                   {batchResult.reasoning && (
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground mb-1">Reasoning</p>
+                      <p className="text-xs font-medium text-muted-foreground mb-1">{t("Reasoning")}</p>
                       <p className="text-sm">{batchResult.reasoning}</p>
                     </div>
                   )}
                   {batchResult.remediation && !batchResult.isFalsePositive && (
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground mb-1">Remediation</p>
+                      <p className="text-xs font-medium text-muted-foreground mb-1">{t("Remediation")}</p>
                       <p className="text-sm">{batchResult.remediation}</p>
                     </div>
                   )}
                   {batchResult.reviewedAt && (
                     <p className="text-[10px] text-muted-foreground">
-                      Reviewed: {new Date(batchResult.reviewedAt).toLocaleString()}
+                      {t("Reviewed:")} {new Date(batchResult.reviewedAt).toLocaleString(locale)}
                     </p>
                   )}
                 </div>
@@ -1059,7 +1062,7 @@ function FindingDetailRecord({ id }: { id: string }) {
 
               {!llmResult && !batchResult && !analyzing && !llmError && (
                 <p className="text-sm text-muted-foreground">
-                  No model review recorded.
+                  {t("No model review recorded.")}
                 </p>
               )}
 
@@ -1076,29 +1079,29 @@ function FindingDetailRecord({ id }: { id: string }) {
 
         <div className="finding-reference">
           <section aria-labelledby="finding-history-heading">
-            <header className="finding-section-heading"><h2 id="finding-history-heading">Finding history</h2></header>
+            <header className="finding-section-heading"><h2 id="finding-history-heading">{t("Finding history")}</h2></header>
             <FindingLifecyclePanel baselineState={finding.baselineState} identity={finding.identity} />
           </section>
           <section aria-labelledby="scan-details-heading">
-            <header className="finding-section-heading"><h2 id="scan-details-heading">Scan details</h2></header>
+            <header className="finding-section-heading"><h2 id="scan-details-heading">{t("Scan details")}</h2></header>
             <dl className="finding-facts">
-              <div><dt>Scanner confidence</dt><dd className="tabular-nums">{(finding.confidence * 100).toFixed(0)}%</dd></div>
+              <div><dt>{t("Scanner confidence")}</dt><dd className="tabular-nums">{(finding.confidence * 100).toFixed(0)}%</dd></div>
               {finding.cweId && <div><dt>CWE</dt><dd>
                 <a href={`https://cwe.mitre.org/data/definitions/${finding.cweId}.html`} target="_blank" rel="noopener noreferrer">
                   CWE-{finding.cweId}<ExternalLink aria-hidden className="ml-1 inline-block size-3" />
                 </a>
               </dd></div>}
               {finding.owaspCategory && <div><dt>OWASP</dt><dd>{finding.owaspCategory}</dd></div>}
-              <div><dt>Scan</dt><dd><Link href={`/scans/${finding.scanId}`}>{finding.scan.repository || finding.scanId.slice(0, 8)}</Link></dd></div>
-              {finding.scan.commitSha && <div><dt>Commit</dt><dd><code title={finding.scan.commitSha}>{finding.scan.commitSha.slice(0, 7)}</code></dd></div>}
-              <div><dt>Rule</dt><dd><Link className="font-mono" href={`/rules/${encodeURIComponent(finding.ruleId)}`}>{finding.ruleId}</Link></dd></div>
+              <div><dt>{t("Scan")}</dt><dd><Link href={`/scans/${finding.scanId}`}>{finding.scan.repository || finding.scanId.slice(0, 8)}</Link></dd></div>
+              {finding.scan.commitSha && <div><dt>{t("Commit")}</dt><dd><code title={finding.scan.commitSha}>{finding.scan.commitSha.slice(0, 7)}</code></dd></div>}
+              <div><dt>{t("Rule")}</dt><dd><Link className="font-mono" href={`/rules/${encodeURIComponent(finding.ruleId)}`}>{finding.ruleId}</Link></dd></div>
               {(finding.repositoryId || finding.modulePath) && <div>
-                <dt>Evidence location</dt><dd><code>{[finding.repositoryId, finding.modulePath].filter(Boolean).join(":")}</code></dd>
+                <dt>{t("Evidence location")}</dt><dd><code>{[finding.repositoryId, finding.modulePath].filter(Boolean).join(":")}</code></dd>
               </div>}
-              {finding.evidenceId && <div><dt>Evidence ID</dt><dd><code>{finding.evidenceId}</code></dd></div>}
-              {finding.scan.workspaceSnapshot && <div><dt>Workspace snapshot</dt><dd><code>{finding.scan.workspaceSnapshot}</code></dd></div>}
+              {finding.evidenceId && <div><dt>{t("Evidence ID")}</dt><dd><code>{finding.evidenceId}</code></dd></div>}
+              {finding.scan.workspaceSnapshot && <div><dt>{t("Workspace snapshot")}</dt><dd><code>{finding.scan.workspaceSnapshot}</code></dd></div>}
               {evidenceProvenance.producer && <div>
-                <dt>Evidence producer</dt><dd>
+                <dt>{t("Evidence producer")}</dt><dd>
                   <code>{evidenceProvenance.producer}{evidenceProvenance.producer_version && `@${evidenceProvenance.producer_version}`}</code>
                   <p className="text-xs text-muted-foreground">{[evidenceProvenance.analysis_kind, evidenceProvenance.fidelity].filter(Boolean).join(" · ")}</p>
                 </dd>

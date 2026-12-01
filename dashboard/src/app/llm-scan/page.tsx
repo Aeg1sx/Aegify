@@ -1,5 +1,7 @@
 "use client";
 
+import { dateFormatter } from "@/lib/i18n";
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { isLlmJobTerminal } from "@/lib/llm-job-state";
@@ -29,7 +31,7 @@ interface ScanOption {
 
 type LlmJob = AiReviewJob;
 
-const runTime = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const runTimeFormat = dateFormatter({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 const reviewModes = [
   { id: "quick", title: "Quick Review", compact: "Quick", detail: "Review findings and remediation from the scan artifact." },
@@ -38,6 +40,7 @@ const reviewModes = [
 ] as const;
 
 export default function LLMScanPage() {
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<"quick" | "deep" | "source">("quick");
   const selectedMethod = reviewModes.find((item) => item.id === mode) ?? reviewModes[0];
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
@@ -215,15 +218,15 @@ export default function LLMScanPage() {
   return (
     <div className="review-desk space-y-6">
       <header className="workspace-masthead flex flex-wrap items-center justify-between gap-x-4">
-        <h1 className="workbench-title">AI reviews</h1>
-        {!!jobHistory?.length && <a className="review-history-jump" href="#recent-review-runs">Recent runs</a>}
+        <h1 className="workbench-title">{t("AI reviews")}</h1>
+        {!!jobHistory?.length && <a className="review-history-jump" href="#recent-review-runs">{t("Recent runs")}</a>}
       </header>
 
-      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">{loadError}<Button variant="outline" onClick={() => { setLoadingScans(true); setAttempt(attempt + 1); }}>Retry</Button></div>}
+      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">{loadError}<Button variant="outline" onClick={() => { setLoadingScans(true); setAttempt(attempt + 1); }}>{t("Retry")}</Button></div>}
 
       <div className="review-columns">
-        <section aria-label="New review" className="min-w-0">
-          <h2 className="review-section-title">New review</h2>
+        <section aria-label={t("New review")} className="min-w-0">
+          <h2 className="review-section-title">{t("New review")}</h2>
           {/* Firefox otherwise restores dynamic disabled/checked state before hydration. */}
           <form className="space-y-5 pt-4" autoComplete="off" onSubmit={(event) => {
             event.preventDefault();
@@ -232,7 +235,7 @@ export default function LLMScanPage() {
             <div className="review-input-pair">
               <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="review-project" className="text-sm font-medium">
-                  Project
+                  {t("Project")}
                 </label>
                 <select
                   id="review-project"
@@ -247,7 +250,7 @@ export default function LLMScanPage() {
                   }}
                   className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm"
                 >
-                  <option value="">All projects</option>
+                  <option value="">{t("All projects")}</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.scanCount} scans)
@@ -258,7 +261,7 @@ export default function LLMScanPage() {
 
               <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="review-scan" className="text-sm font-medium">
-                  Scan
+                  {t("Scan")}
                 </label>
                 <select
                   id="review-scan"
@@ -272,7 +275,7 @@ export default function LLMScanPage() {
                   </option>
                   {scans.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.repository || s.id.slice(0, 8)} - {new Date(s.createdAt).toLocaleDateString()} ({s._count.findings} findings{s._count.graphNodes > 0 ? `, ${s._count.graphNodes} graph nodes` : ""})
+                      {s.repository || s.id.slice(0, 8)} - {new Date(s.createdAt).toLocaleDateString(locale)} ({s._count.findings} {t("findings")}{s._count.graphNodes > 0 ? `, ${s._count.graphNodes} graph nodes` : ""})
                     </option>
                   ))}
                 </select>
@@ -280,7 +283,7 @@ export default function LLMScanPage() {
             </div>
 
             <fieldset>
-              <legend className="text-sm font-medium">Review method</legend>
+              <legend className="text-sm font-medium">{t("Review method")}</legend>
               <div className="mt-1 grid grid-cols-3 border-b sm:flex sm:gap-x-6">
                 {reviewModes.map(({ id, title, compact }) =>
                   <button key={id} type="button" aria-label={title} aria-pressed={id === mode} aria-describedby="method-detail" onClick={() => setMode(id)}
@@ -292,16 +295,16 @@ export default function LLMScanPage() {
             </fieldset>
             {mode === "source" && selectedScanId && <SourceReviewPicker key={selectedScanId} scanId={selectedScanId} selected={selectedFindingIds} onChange={setSelectedFindingIds} disabled={scanning} />}
             <details className="border-y text-sm">
-              <summary className="w-fit cursor-pointer py-3 font-medium">Review options and limits{includeApiContracts && <span className="ml-2 text-xs text-primary">API context on</span>}</summary>
+              <summary className="w-fit cursor-pointer py-3 font-medium">{t("Review options and limits")}{includeApiContracts && <span className="ml-2 text-xs text-primary">{t("API context on")}</span>}</summary>
               <div className="space-y-3 pb-4">
                 <label className="flex min-h-11 items-start gap-3 text-sm leading-6">
                   <input type="checkbox" className="mt-1.5" checked={includeApiContracts} disabled={scanning} onChange={(event) => setIncludeApiContracts(event.target.checked)} />
-                  <span><span className="block font-medium">Include API contract context</span><span className="text-muted-foreground">Include matching OpenAPI or Swagger requirements in the input sent to the provider.</span></span>
+                  <span><span className="block font-medium">{t("Include API contract context")}</span><span className="text-muted-foreground">{t("Include matching OpenAPI or Swagger requirements in the input sent to the provider.")}</span></span>
                 </label>
-                <p className="max-w-prose text-xs leading-5 text-muted-foreground">Each run uses a fixed snapshot and up to 20 model calls. {mode === "source" ? "Select up to 25 findings. Each batch can use four model turns and eight source requests. Source investigation requires a retained repository snapshot." : "Excerpt reviews support up to 1,000 findings."} Usage appears in the run receipt when the provider returns it. Check provider billing for the final cost.</p>
+                <p className="max-w-prose text-xs leading-5 text-muted-foreground">{t("Each run uses a fixed snapshot and up to 20 model calls.")} {mode === "source" ? "Select up to 25 findings. Each batch can use four model turns and eight source requests. Source investigation requires a retained repository snapshot." : "Excerpt reviews support up to 1,000 findings."} {t("Usage appears in the run receipt when the provider returns it. Check provider billing for the final cost.")}</p>
               </div>
             </details>
-            {workerReady === false && !activeJob && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><Clock aria-hidden className="mt-0.5 size-4 shrink-0" />No AI worker is online. Queued reviews expire after 30 minutes.</p>}
+            {workerReady === false && !activeJob && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><Clock aria-hidden className="mt-0.5 size-4 shrink-0" />{t("No AI worker is online. Queued reviews expire after 30 minutes.")}</p>}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button
                 type="submit"
@@ -311,22 +314,22 @@ export default function LLMScanPage() {
                 {scanning ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Reviewing...
+                    {t("Reviewing...")}
                   </>
                 ) : (
                   "Start " + selectedMethod.title
                 )}
               </Button>
-              <p className="text-xs leading-5 text-muted-foreground">{mode === "source" ? "Sends redacted source excerpts to the configured provider." : "Sends scan evidence to the configured provider."} Provider charges may apply.</p>
-              {selectedScanId && !canStart && <p className="text-xs text-muted-foreground">An active project and maintainer access are required to start reviews.</p>}
+              <p className="text-xs leading-5 text-muted-foreground">{mode === "source" ? "Sends redacted source excerpts to the configured provider." : "Sends scan evidence to the configured provider."} {t("Provider charges may apply.")}</p>
+              {selectedScanId && !canStart && <p className="text-xs text-muted-foreground">{t("An active project and maintainer access are required to start reviews.")}</p>}
             </div>
           </form>
         </section>
-        <section aria-label="Review runs" className="review-run-index">
-          <h2 className="review-section-title scroll-mt-4" id="recent-review-runs" tabIndex={-1}>Recent runs</h2>
-          {historyError ? <p role="alert" className="flex items-center gap-3 text-sm">Could not refresh recent runs. <button type="button" className="min-h-11 text-primary underline" onClick={fetchHistory}>Retry</button></p>
+        <section aria-label={t("Review runs")} className="review-run-index">
+          <h2 className="review-section-title scroll-mt-4" id="recent-review-runs" tabIndex={-1}>{t("Recent runs")}</h2>
+          {historyError ? <p role="alert" className="flex items-center gap-3 text-sm">{t("Could not refresh recent runs.")} <button type="button" className="min-h-11 text-primary underline" onClick={fetchHistory}>{t("Retry")}</button></p>
             : !jobHistory?.length && <p role="status" className="py-4 text-sm text-muted-foreground">{jobHistory ? "No reviews recorded yet." : "Loading recent runs…"}</p>}
-          <ul className="divide-y" aria-label="Recent review records">
+          <ul className="divide-y" aria-label={t("Recent review records")}>
             {jobHistory?.map((job) => <li key={job.id} data-review-job={job.id}>
               <button id={"run-row-" + job.id} type="button" onClick={() => void inspectJob(job.id)} aria-pressed={displayedJob?.id === job.id}
                 className="review-run-row">
@@ -335,14 +338,14 @@ export default function LLMScanPage() {
                 <span className="min-w-0">
                   <span className="block wrap-anywhere text-sm font-semibold">{job.scan?.repository || job.scanId.slice(0, 8)}</span>
                   <span className="mt-1 flex flex-wrap gap-x-2 text-xs leading-5 text-muted-foreground">
-                    <span>{reviewModes.find((item) => item.id === job.mode)?.title ?? job.mode}</span><span>{job.reviewedCount}/{job.totalFindings} reviewed</span>
+                    <span>{reviewModes.find((item) => item.id === job.mode)?.title ?? job.mode}</span><span>{job.reviewedCount}/{job.totalFindings} {t("reviewed")}</span>
                     {job.falsePositives > 0 && <span>{job.falsePositives} suggested false positives</span>}
                   </span>
                   {job.errorMessage && (job.status === "partial" || job.status === "failed") && <span className="mt-1 block wrap-anywhere text-xs leading-5 text-muted-foreground">{job.errorMessage}</span>}
                 </span>
                 <span className="text-right text-xs leading-5">
                   <span className="block font-medium capitalize">{job.status}</span>
-                  <time dateTime={job.createdAt} title={new Date(job.createdAt).toLocaleString()} className="text-muted-foreground">{runTime.format(new Date(job.createdAt))}</time>
+                  <time dateTime={job.createdAt} title={new Date(job.createdAt).toLocaleString(locale)} className="text-muted-foreground">{runTimeFormat[locale].format(new Date(job.createdAt))}</time>
                 </span>
               </button>
             </li>)}
@@ -351,7 +354,7 @@ export default function LLMScanPage() {
       </div>
 
       {/* Active Job Progress */}
-      {activeJob && inspectedJob && activeJob.id !== inspectedJob.id && <Button variant="outline" onClick={() => setInspectedJob(null)}>Show active review</Button>}
+      {activeJob && inspectedJob && activeJob.id !== inspectedJob.id && <Button variant="outline" onClick={() => setInspectedJob(null)}>{t("Show active review")}</Button>}
       {displayedJob && <AiReviewJobCard key={displayedJob.id} job={displayedJob} onCancel={() => void cancelReview()} cancelling={cancelling} />}
 
       {/* Error */}
@@ -362,8 +365,8 @@ export default function LLMScanPage() {
         </div>
       )}
 
-      {displayedJob && <div ref={resultsTarget} id="review-results" tabIndex={-1} aria-label="Results of the selected run" className="scroll-mt-4">
-        {jobHistory?.some((job) => job.id === displayedJob.id) && <button type="button" className="mb-1 min-h-11 text-sm text-primary underline underline-offset-4" onClick={() => document.getElementById("run-row-" + displayedJob.id)?.focus()}>Back to recent runs</button>}
+      {displayedJob && <div ref={resultsTarget} id="review-results" tabIndex={-1} aria-label={t("Results of the selected run")} className="scroll-mt-4">
+        {jobHistory?.some((job) => job.id === displayedJob.id) && <button type="button" className="mb-1 min-h-11 text-sm text-primary underline underline-offset-4" onClick={() => document.getElementById("run-row-" + displayedJob.id)?.focus()}>{t("Back to recent runs")}</button>}
         <AiReviewHistory key={displayedJob.id} job={displayedJob} />
       </div>}
     </div>

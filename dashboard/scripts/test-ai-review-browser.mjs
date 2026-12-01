@@ -10,6 +10,7 @@ import { URL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { log } from "node:console";
+import { checkDashboardLanguages } from "./language-browser-check.mjs";
 import { checkFindingFlowPath } from "./finding-flow-path-browser-check.mjs";
 import { checkFindingRowSelection } from "./finding-row-browser-check.mjs";
 import { checkRepositoryCoverage } from "./repository-coverage-browser-check.mjs";
@@ -1803,6 +1804,7 @@ try {
       assert.ok(exported.includes("## Configuration settings") && !exported.includes("## Recorded flow")); checks++;
       assert.ok(exported.includes("Owned test binding with a synthetic value.") && exported.includes("This scan observation")); checks++;
       await checkFindingRowSelection(page, db, call, origin, projectId);
+      await checkDashboardLanguages(browser, origin, cookies.alice, db, projectId);
       await checkRepositoryCoverage(page, db, origin, call, projectId);
       await checkFindingFlowPath(page, db, origin, call, projectId);
       await checkHistoricalReport(page, db, projectId, origin, dirname(reportPath));
