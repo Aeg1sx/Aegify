@@ -44,7 +44,7 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(AUTH_|AEGIFY_UPLOAD_|RESEND_|DATABASE_URL)/.test(key)));
     Object.assign(environment, { NODE_ENV: "production", DATABASE_URL: dbUrl, NEXT_TELEMETRY_DISABLED: "1", AUTH_SECRET: secret, ENCRYPTION_SECRET: randomBytes(32).toString("hex"), AUTH_URL: origin, AUTH_ALLOWED_DOMAINS: "example.test", AUTH_ADMIN_EMAILS: "root@example.test", AUTH_GITHUB_ID: "synthetic-client", AUTH_GITHUB_SECRET: "synthetic-provider-secret", AUTH_LOCAL_ENABLED: "false", AEGIFY_UPLOAD_TOKEN: "", AEGIFY_UPLOAD_PROJECT_ID: "" });
     const cookies = {};
-    for (const id of ["root", "alice", "bob", "outside"]) {
+    for (const id of ["root", "alice", "bob", "outside", "revoked"]) {
       await db.user.create({ data: { id, email: `${id}@example.test` } });
       cookies[id] = await encode({ secret, salt: "authjs.session-token", maxAge: 3600, token: { sub: id, sessionVersion: 0, authStartedAt: Date.now(), provider: "github" } });
     }
@@ -439,10 +439,10 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const exportedEvents = (await filteredExport.text()).trimEnd().split("\n").map(line => JSON.parse(line));
     assert.deepEqual(exportedEvents.map(e => e.id), records.map(r => r.id).reverse());
     assert.ok(exportedEvents.every(e => !Object.hasOwn(e, "details")));
-    await call("/api/account/revoke-sessions", { user: "outside", method: "POST" });
-    await call("/api/account/access", { user: "outside", status: 401 });
+    await call("/api/account/revoke-sessions", { user: "revoked", method: "POST" });
+    await call("/api/account/access", { user: "revoked", status: 401 });
     const globalEvents = await call("/api/audit?action=account.sessions.revoked", { user: "root" });
-    assert.ok(globalEvents.events.some(e => e.projectId === null && e.actorId === "outside" && e.targetId === "outside"));
+    assert.ok(globalEvents.events.some(e => e.projectId === null && e.actorId === "revoked" && e.targetId === "revoked"));
     assert.equal((await call("/api/audit?action=account.sessions.revoked")).events.length, 0);
     const observed = await db.auditEvent.findMany({ where: { projectId: a.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const firstAudit = await call(logUrl);

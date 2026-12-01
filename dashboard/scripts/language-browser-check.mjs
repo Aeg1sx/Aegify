@@ -4,7 +4,7 @@ import { URL } from "node:url";
 import { checkGraphEndpointLanguages } from "./graph-endpoint-language-browser-check.mjs";
 import { gatewayStorage, parseGatewayInventory } from "../src/lib/gateway-inventory.ts";
 
-export async function checkDashboardLanguages(browser, origin, session, db, projectId) {
+export async function checkDashboardLanguages(browser, origin, sessions, db, projectId) {
   const context = await browser.createBrowserContext();
   const scan = await db.scan.create({data: {projectId, repository: "sample/Settings", status: "completed"}});
   try {
@@ -48,7 +48,17 @@ export async function checkDashboardLanguages(browser, origin, session, db, proj
     const html = await (await open("/auth/request-access")).text();
     assert.match(html, /<html[^>]+lang="ko"/);
     assert.match(html, /계정 만들기/);
-    await context.setCookie({name: "authjs.session-token", value: session, domain: new URL(origin).hostname, path: "/", httpOnly: true, sameSite: "Lax"});
+    const sessionCookie = value => ({name: "authjs.session-token", value, domain: new URL(origin).hostname, path: "/", httpOnly: true, sameSite: "Lax"});
+    const withWorkspaceAdmin = async run => {
+      const adminContext = await browser.createBrowserContext();
+      try {
+        await adminContext.setCookie(sessionCookie(sessions.workspaceAdmin), preference);
+        const adminPage = await adminContext.newPage();
+        adminPage.on("pageerror", error => errors.push(new URL(adminPage.url()).pathname + " " + error.message));
+        await run(adminPage);
+      } finally { await adminContext.close(); }
+    };
+    await context.setCookie(sessionCookie(sessions.projectMember));
     await open("/");
     await text("보안 개요");
     const mapHtml = await (await open("/service-map?scanId=" + scan.id)).text();
@@ -63,7 +73,7 @@ export async function checkDashboardLanguages(browser, origin, session, db, proj
     assert.equal(await page.$eval('input[name="action"]', input => input.value), "locale.fixture");
     await text("행위자 ID");
     await text("조건에 맞는 이벤트가 없습니다");
-    await checkDetailLanguages(page, origin, db, scan.id, finding.id);
+    await checkDetailLanguages(page, origin, db, scan.id, finding.id, withWorkspaceAdmin);
     await open("/scans/" + scan.id);
     await text("sample/Settings");
     await text("스캔 기록");
