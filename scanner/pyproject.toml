@@ -80,7 +80,7 @@ python_version = "3.14"
 strict = true
 
 [tool.uv]
-required-version = "==0.13.9"
+required-version = "==0.13.10"
 
 [tool.uv.audit]
 malware-check = true
