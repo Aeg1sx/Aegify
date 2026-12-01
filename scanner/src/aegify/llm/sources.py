@@ -292,6 +292,17 @@ class SourceCatalog:
         entry = matches[0]
         return {"repository_id": entry.repository_id, "path": entry.path, "line": source.line}
 
+    @staticmethod
+    def covers_origin(
+        origin: Mapping[str, Any] | None, citations: Sequence[AISourceCitation]
+    ) -> bool:
+        return origin is not None and any(
+            item.repository_id == origin["repository_id"]
+            and item.path == origin["path"]
+            and item.line_start <= origin["line"] <= item.line_end
+            for item in citations
+        )
+
     def covers_finding(self, finding: Finding, citations: Sequence[AISourceCitation]) -> bool:
         """Check the union of validated, cited ranges in this finding's source."""
         location = self.finding_location(finding)

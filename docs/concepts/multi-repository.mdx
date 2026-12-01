@@ -88,6 +88,24 @@ catalog entries.
 Read `gateway_inventory` in scan JSON or `runs[0].properties.gatewayInventory`
 in SARIF. Each route records its configuration file, SHA-256, document number
 and source line. The inventory digest includes the service ownership declarations.
+New reports can include `coordinates` for each declaration. The service map
+shows the normalized upstream DNS hostname and the API path patterns declared
+by Spring `Path` or Kong `paths`. Examples include `/catalog/{id}` and
+`/catalog/**` in Spring and the prefix `/catalog` in Kong. These are configuration
+patterns. Additional predicates, gateway rewrites, profiles and deployment
+settings can affect the deployed URL. An unmatched service can have a recorded
+host even when the workspace supplies no repository owner. Kong pool names
+remain unresolved until pool membership is known.
+
+The scanner retains up to eight distinct safe patterns per route, 160 characters
+per pattern and 256 KiB of patterns per inventory. Dynamic expressions, regular
+expressions, query strings, fragments, encoded paths and credential-like literal
+segments are withheld. The importer validates the same limits. The route details
+show withheld entries and entries omitted by these limits separately. Older
+reports show that host and path detail was unavailable. URLs, user information,
+port numbers, header and cookie values, and Kong plugin settings are outside the
+coordinate fields.
+
 The inventory marks its input status as `partial` when a file diagnostic or an
 omitted count indicates a coverage gap. The defaults cover 128 candidate files, 512 KiB per file, 8 MiB total
 and 4,096 emitted routes. YAML aliases and merge keys produce a file diagnostic.

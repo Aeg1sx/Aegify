@@ -375,3 +375,136 @@ def test_workspace_ai_catalog_only_admits_code_sources(tmp_path: Path) -> None:
         for _, path in engine.source_catalog.files
     )
     assert "owned-private-config-marker" not in result.model_dump_json()
+
+
+def test_gateway_coordinates_round_trip_and_private_values(tmp_path: Path) -> None:
+    manifest = _workspace(tmp_path)
+    (tmp_path / "edge" / "application-routing.yml").write_text(
+        """spring.cloud.gateway.server.webflux.routes:
+  - id: static
+    uri: https://test-user:test-password@CATALOG.SVC.:8443/private?key=query-only-marker
+    predicates:
+      - Path=/catalog/{id},/catalog/**,false
+      - name: Path
+        args:
+          patterns: [/summary, '/catalog/{id}']
+          matchTrailingSlash: true
+      - name: Path
+        args: {_genkey_0: /expanded}
+      - Header=X-Private,header-only-marker
+  - id: mixed
+    uri: lb://${BACKEND}
+    predicates:
+      - Path=/safe/**
+      - Path=/with?test=query-only-marker
+      - Path=/api/token/path-only-marker
+      - 'Path=/${PATH:dynamic-only-marker}'
+  - id: unsafe-host
+    uri: http://secret-host-only-marker.invalid
+"""
+    )
+    (tmp_path / "edge" / "kong.yaml").write_text(
+        """_format_version: '3.0'
+services:
+  - name: upstream
+    url: https://no-userinfo-marker@external.example.test:8080/private#fragment-only-marker
+routes:
+  - name: kong-paths
+    service: upstream
+    paths: [/catalog, '/with?query-only-marker', '~/regex-only-marker', /health/]
+  - name: expression
+    expression: 'expression-only-marker'
+"""
+    )
+    (tmp_path / "edge" / "application-routes.properties").write_text(
+        "spring.cloud.gateway.server.webmvc.routes[0].id=properties-path\n"
+        "spring.cloud.gateway.server.webmvc.routes[0].uri=lb://catalog.svc\n"
+        "spring.cloud.gateway.server.webmvc.routes[0].predicates[1].args.patterns[0]=/reports/{id}\n"
+        "spring.cloud.gateway.server.webmvc.routes[0].predicates[1].name=Path\n"
+        "spring.cloud.gateway.server.webmvc.routes[0].predicates[0]=Path=/api/v2/**\n"
+        "spring.cloud.gateway.server.webmvc.routes[0].predicates[2].name=Header\n"
+        "spring.cloud.gateway.server.webmvc.routes[0].predicates[2].args.value=header-only-marker\n"
+    )
+    artifacts = []
+    for format in ("json", "sarif"):
+        path = tmp_path / f"output.{format}"
+        run = CliRunner().invoke(
+            app, ["scan-workspace", str(manifest), "-o", format, "-f", str(path)]
+        )
+        assert run.exit_code == 0, run.output
+        text = path.read_text()
+        assert not any(
+            marker in text
+            for marker in (
+                "query-only-marker",
+                "header-only-marker",
+                "dynamic-only-marker",
+                "path-only-marker",
+                "userinfo-marker",
+                "fragment-only-marker",
+                "regex-only-marker",
+                "expression-only-marker",
+                "secret-host-only-marker",
+            )
+        )
+        raw = json.loads(text)
+        artifacts.append(
+            raw["gateway_inventory"]
+            if format == "json"
+            else raw["runs"][0]["properties"]["gatewayInventory"]
+        )
+    assert artifacts[0] == artifacts[1]
+    routes = {r["route_name"]: r for f in artifacts[1]["files"] for r in f["routes"]}
+    assert routes["static"]["coordinates"] == dict(
+        upstream_host="catalog.svc",
+        host_status="recorded",
+        api_paths=["/catalog/{id}", "/catalog/**", "/summary", "/expanded"],
+        withheld_paths=0,
+        truncated_paths=0,
+    )
+    assert routes["static"]["repository_ids"] == ["catalog"]
+    assert routes["mixed"]["coordinates"] == dict(
+        upstream_host=None,
+        host_status="unavailable",
+        api_paths=["/safe/**"],
+        withheld_paths=3,
+        truncated_paths=0,
+    )
+    assert routes["unsafe-host"]["coordinates"]["host_status"] == "withheld"
+    assert routes["kong-paths"]["coordinates"] == dict(
+        upstream_host="external.example.test",
+        host_status="recorded",
+        api_paths=["/catalog", "/health/"],
+        withheld_paths=2,
+        truncated_paths=0,
+    )
+    assert routes["kong-paths"]["repository_ids"] == []
+    assert routes["expression"]["coordinates"]["withheld_paths"] == 1
+    assert routes["properties-path"]["coordinates"]["api_paths"] == ["/api/v2/**", "/reports/{id}"]
+    assert routes["pool"]["coordinates"]["upstream_host"] is None
+
+
+def test_gateway_coordinates_counts_omitted_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(inventory, "MAX_TOTAL_PATH_BYTES", len("/one") * 2)
+    path = tmp_path / "kong.json"
+    path.write_text(
+        json.dumps(
+            {
+                "_format_version": "3.0",
+                "services": [
+                    {
+                        "host": "an.example.test",
+                        "routes": [
+                            {"paths": ["/one", "/two", "/tri", *[f"/p{i}" for i in range(9)]]},
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+    report = ScanEngine().scan(path).gateway_inventory
+    assert report
+    info = report.files[0].routes[0].coordinates
+    assert info and info.api_paths == ["/one", "/two"] and info.truncated_paths == 10

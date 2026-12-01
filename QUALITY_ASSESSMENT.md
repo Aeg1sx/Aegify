@@ -1,7 +1,18 @@
 # Aegify quality and release assessment
 
-Assessment updated 2026-11-28. Published release `v0.3.0-beta.1`.
+Assessment updated 2026-12-02. Published release `v0.3.0-beta.1`.
 The new acceptance work below describes the development checkout, not a replacement release.
+
+## December development measurements
+
+| Measurement | Observed result |
+|---|---|
+| Parser robustness | A 1,300-operand expression had interrupted a six-file scan. The updated wheel finished all six files and located the separate TLS setting. Regression cases exercise eight installed grammars. |
+| Parser performance | On the same 417 Python files, six interleaved runs gave median cold times of 3.242 s and 3.013 s, and warm times of 0.975 s and 0.757 s, before and after the parser change. All 5,235 functions and 34,706 calls matched. |
+| Go client certificate checks | The installed CLI located the option at line 48 of an upstream HTTP/2 test. Its repaired control remained clear. On 34 Go standard-library HTTP files (945,422 bytes), four runs per build had the same 0.415 s median to three decimals, and all 1,173 function and 5,708 call locations matched. [Configuration and scope](scanner/benchmarks/transport-verification-v1/README.md) |
+| AI source review | The dashboard now returns a source review for follow-up when the reported flow lacks a located input. The offline evaluator excludes uncited flow origins from agreement. All three frozen receipt reviews still matched. Two fresh provider runs each agreed on the same two cases and timed out on the third. Each timeout was unscored and stayed in its run’s denominator. [Fixture and grading procedure](scanner/benchmarks/source-review-v1/README.md) |
+
+The parser change left all 1,230 OWASP Python and 2,740 OWASP Java case outcomes unchanged. Python had 452 true positives, 53 false positives, zero false negatives and 725 true negatives. Java had 503 true positives, 29 false positives, 829 false negatives and 1,253 true negatives among 2,614 scored labels. Its 126 remaining labels were outside the supported mapping. Precision and recall across a representative collection of production applications remain unmeasured.
 
 ## Release decision
 

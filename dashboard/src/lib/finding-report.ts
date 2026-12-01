@@ -1,3 +1,4 @@
+import { translationsFor } from "./i18n.ts";
 import { parseConfigurationSettings, unavailableSettings } from "./configuration-evidence.ts";
 import { EVIDENCE_LABELS, isConfigurationEvidence, parseEvidenceSteps, snippetStart, type EvidenceStep } from "./code-evidence.ts";
 import type { ScanCoverage } from "./sarif-evidence.ts";
@@ -33,16 +34,16 @@ export function reportScope(decision: ReportDecision): string {
   return decision.scope === "identity" ? "Tracked issue on the default branch" : "This scan observation";
 }
 
-export function coverageSummary(coverage?: ScanCoverage | null): string {
+export function coverageSummary(coverage?: ScanCoverage | null, t = translationsFor("en").t): string {
   const parts: string[] = [];
   if (coverage) {
-    if (coverage.scope !== "unknown") parts.push({ repository: "Repository", workspace: "Workspace", files: "Selected files" }[coverage.scope]);
+    if (coverage.scope !== "unknown") parts.push(t({ repository: "Repository", workspace: "Workspace", files: "Selected files" }[coverage.scope]));
     const { files, rules, gaps } = coverage;
-    if (files !== null) parts.push(`${files} ${files === 1 ? "file" : "files"} analyzed`);
-    if (rules !== null) parts.push(`${rules} ${rules === 1 ? "rule" : "rules"} evaluated`);
-    if (gaps !== null) parts.push(`${gaps} recorded ${gaps === 1 ? "gap" : "gaps"}`);
+    if (files !== null) parts.push(t(files === 1 ? "{count} file analyzed" : "{count} files analyzed", { count: files }));
+    if (rules !== null) parts.push(t(rules === 1 ? "{count} rule evaluated" : "{count} rules evaluated", { count: rules }));
+    if (gaps !== null) parts.push(t(gaps === 1 ? "{count} recorded gap" : "{count} recorded gaps", { count: gaps }));
   }
-  return parts.join(" · ") || "Coverage inventory unavailable";
+  return parts.join(" · ") || t("Coverage inventory unavailable");
 }
 
 export function reportFlow(finding: ReportFinding) {

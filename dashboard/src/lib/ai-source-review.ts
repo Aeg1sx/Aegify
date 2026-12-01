@@ -111,10 +111,10 @@ export function finalizeSourceReview(snapshot: ReviewSnapshot, ids: string[], se
     if (result.verdict !== "needs_review") {
       let gap = "";
       if (!coversRange(finding.data, citations)) gap = "Cited source does not cover the full finding range.";
-      if (!gap && result.verdict === "likely_true_positive" && finding.data.taintFlow) {
+      if (!gap && result.verdict === "likely_true_positive" && (finding.data.taintFlow || finding.omittedFields.includes("taintFlow"))) {
         const { steps, warning } = parseEvidenceSteps(finding.data.taintFlow);
         const origins = steps.filter((step) => step.message.startsWith("source: "));
-        if (warning || finding.omittedFields.includes("taintFlow")) {
+        if (warning || finding.omittedFields.includes("taintFlow") || !origins.length) {
           gap = "The recorded flow is incomplete.";
         } else if (origins.some((step) => !coversRange({ filePath: step.file, lineStart: step.line }, citations))) {
           gap = "Cited source does not cover the recorded input to this flow.";

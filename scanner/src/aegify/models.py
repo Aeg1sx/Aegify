@@ -18,6 +18,8 @@ from pydantic import (
     model_validator,
 )
 
+from aegify.gateway_coordinates import MAX_PATHS, retained_host, retained_path
+
 
 class Severity(StrEnum):
     CRITICAL = "critical"
@@ -129,6 +131,11 @@ class FlaskResponse(BaseModel):
     binding: Literal["declared", "imported", "injected"]
     router: str = ""
     parts: list[FlaskBodyPart]
+
+
+class GoClientTLSOption(BaseModel):
+    client: str
+    line: int = Field(ge=1)
 
 
 class PythonTLSSetting(BaseModel):
@@ -289,6 +296,8 @@ class FileAST(BaseModel):
     jinja_environments: list[JinjaEnvironment] = Field(default_factory=list)
     python_signing_keys: list[PythonSigningKey] = Field(default_factory=list)
     credential_randomness: list[CredentialRandomness] = Field(default_factory=list)
+    go_package_declares_true: bool = False
+    go_tls_options: list[GoClientTLSOption] = Field(default_factory=list)
     tls_settings: list[PythonTLSSetting] = Field(default_factory=list)
     wrangler_settings: list[WranglerSetting] = Field(default_factory=list)
     repository_id: str = ""
@@ -1119,6 +1128,16 @@ class AnalyzedSource(BaseModel):
     language: Language | None = None
 
 
+class GatewayRouteCoordinates(BaseModel):
+    """Narrow, bounded declaration evidence. Full URLs and predicate operands stay private."""
+
+    upstream_host: str | None = None
+    host_status: Literal["recorded", "unavailable", "withheld"]
+    api_paths: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
+    withheld_paths: int = Field(default=0, ge=0)
+    truncated_paths: int = Field(default=0, ge=0)
+
+
 class GatewayOwnership(BaseModel):
     """A declared route and its manifest-based service ownership."""
 
@@ -1129,6 +1148,31 @@ class GatewayOwnership(BaseModel):
     status: Literal["resolved", "unresolved", "ambiguous"]
     reason: str
     repository_ids: list[str] = Field(default_factory=list)
+    coordinates: GatewayRouteCoordinates | None = None
+
+    @model_validator(mode="after")
+    def validate_coordinates(self) -> GatewayOwnership:
+        info = self.coordinates
+        if info is None:
+            return self
+        known_host = self.reason in {
+            "manifest_service_name",
+            "multiple_manifest_owners",
+            "no_manifest_owner",
+        }
+        host = info.upstream_host
+        if (
+            (host is not None) != (info.host_status == "recorded")
+            or known_host != (info.host_status != "unavailable")
+            or (host is not None and not retained_host(host))
+        ):
+            raise ValueError("Invalid gateway host evidence")
+        if len(set(info.api_paths)) != len(info.api_paths) or not all(
+            retained_path(path, spring=self.schema_path.startswith("spring."))
+            for path in info.api_paths
+        ):
+            raise ValueError("Invalid gateway path evidence")
+        return self
 
 
 class GatewayConfigReview(BaseModel):

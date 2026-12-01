@@ -1,7 +1,7 @@
-import { accessError, projectScope, requireResource } from "@/lib/access";
+import { accessError, findingScope, projectScope, requireResource } from "@/lib/access";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { findingContractContext } from "@/lib/openapi-context";
+import { findingContractContext, findingSourceHandlers } from "@/lib/openapi-context";
 import { readAuthBody } from "@/lib/auth-request";
 import { FindingWorkflowError, readFindingWorkflow, parseFindingWorkflowPatch, updateFindingWorkflow } from "@/lib/finding-workflow";
 
@@ -12,6 +12,14 @@ export async function GET(
   const { id } = await params;
   const access = await requireResource(request, "finding", id, "viewer");
   if (access instanceof Response) return access;
+
+  if (request.nextUrl.searchParams.get("view") === "handlers") {
+    const range = await prisma.finding.findFirst({ where: { id, ...findingScope(access) },
+      select: { scanId: true, repositoryId: true, filePath: true, lineStart: true, lineEnd: true } });
+    if (!range) return NextResponse.json({ error: "Finding not found" }, { status: 404 });
+    const handlers = await findingSourceHandlers(prisma, range, 6);
+    return NextResponse.json({ handlers: handlers.slice(0, 5), hasMore: handlers.length > 5 }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   const finding = await prisma.finding.findUnique({
     where: { id },

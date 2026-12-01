@@ -10,6 +10,9 @@ import { URL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { log } from "node:console";
+import { checkDashboardLanguages } from "./language-browser-check.mjs";
+import { checkFindingFlowPath } from "./finding-flow-path-browser-check.mjs";
+import { checkFindingRowSelection } from "./finding-row-browser-check.mjs";
 import { checkRepositoryCoverage } from "./repository-coverage-browser-check.mjs";
 import { checkAgentHandoff } from "./agent-handoff-browser-check.mjs";
 import { runAccessIntegration } from "./test-project-access.mjs";
@@ -1518,7 +1521,10 @@ try {
       await (await elementWithText(page, "button", "Retry")).click();
       await waitText(page, "Continue with GitHub");
       assert.equal(await page.$('input[name="identifier"]'), null); checks++;
-      assert.deepEqual(await page.$$eval("#workspace button", (buttons) => buttons.map((button) => button.textContent)), ["Continue with GitHub"]); checks++;
+      // Sign-in actions follow the screen heading. The language switcher lives in the brand header.
+      const signInActions = await page.$$eval("#access-title ~ div button", buttons => buttons.map(button => button.textContent));
+      assert.deepEqual(signInActions, ["Continue with GitHub"]); checks++;
+      assert.ok(await page.$('button[name="locale"][aria-label="한국어로 보기"]')); checks++;
       if (process.env.AEGIFY_UI_ARTIFACTS) await page.screenshot({ path: join(process.env.AEGIFY_UI_ARTIFACTS, "signin-desktop.png") });
       localAuthFixture = true;
       await page.goto(origin + "/auth/activate#token=owned-browser-fixture");
@@ -1800,7 +1806,10 @@ try {
       const exported = await page.evaluate(async (id) => (await globalThis.fetch("/api/findings/" + id + "/report")).text(), binding.id);
       assert.ok(exported.includes("## Configuration settings") && !exported.includes("## Recorded flow")); checks++;
       assert.ok(exported.includes("Owned test binding with a synthetic value.") && exported.includes("This scan observation")); checks++;
+      await checkFindingRowSelection(page, db, call, origin, projectId);
+      await checkDashboardLanguages(browser, origin, { projectMember: cookies.alice, workspaceAdmin: cookies.root }, db, projectId);
       await checkRepositoryCoverage(page, db, origin, call, projectId);
+      await checkFindingFlowPath(page, db, origin, call, projectId);
       await checkHistoricalReport(page, db, projectId, origin, dirname(reportPath));
       await page.setViewport({ width: 1280, height: 1000 });
       const shared = await db.finding.findFirstOrThrow({ where: { scanId: uploaded.receipt.scanId, ruleId: "AEG-CF-003" } });

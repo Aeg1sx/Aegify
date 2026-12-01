@@ -1,3 +1,4 @@
+import { recordAccountSignIn } from "./account-audit.ts";
 import NextAuth from "next-auth";
 import type { Provider } from "next-auth/providers";
 import GitHub from "next-auth/providers/github";
@@ -61,6 +62,7 @@ const result = NextAuth({
   secret: process.env.AUTH_SECRET || "dev-secret-not-for-production",
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   pages: { signIn: "/auth/signin", error: "/auth/signin" },
+  events: { async signIn({ user }) { if (user.id) await recordAccountSignIn(prisma, user.id); } },
   callbacks: {
     async signIn({ user, account, profile }) {
       if (!emailAllowed(user.email, process.env)) return false;

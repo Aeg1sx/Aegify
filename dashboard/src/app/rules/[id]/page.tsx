@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ExternalLink, Pencil } from "lucide-react";
@@ -57,6 +58,7 @@ export default function RuleDetailPage({ params, searchParams }: {
 }
 
 function RuleRecord({ id, backHref }: { id: string; backHref: string }) {
+  const { locale, t } = useI18n();
   const [record, setRecord] = useState<RecordData | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -126,13 +128,13 @@ function RuleRecord({ id, backHref }: { id: string; backHref: string }) {
 
   const back = (
     <Link href={backHref} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-primary">
-      <ArrowLeft aria-hidden className="size-4" />Detection rules
+      <ArrowLeft aria-hidden className="size-4" />{t("Detection rules")}
     </Link>
   );
   if (!record) {
     return <div className="space-y-3">{back}
-      <p role={failure ? "alert" : "status"}>{failure ? failureText[failure] : "Loading rule…"}</p>
-      {failure === "load" && <Button variant="outline" className="min-h-11" onClick={() => { setFailure(null); setAttempt((n) => n + 1); }}>Retry</Button>}
+      <p role={failure ? "alert" : "status"}>{failure ? t(failureText[failure]) : t("Loading rule…")}</p>
+      {failure === "load" && <Button variant="outline" className="min-h-11" onClick={() => { setFailure(null); setAttempt((n) => n + 1); }}>{t("Retry")}</Button>}
     </div>;
   }
 
@@ -155,73 +157,73 @@ function RuleRecord({ id, backHref }: { id: string; backHref: string }) {
           <section className="workbench-panel" aria-labelledby="rule-definition">
             <div className="workbench-heading items-start">
               <div className="min-w-0">
-                <h2 id="rule-definition" className="font-semibold">Rule definition</h2>
+                <h2 id="rule-definition" className="font-semibold">{t("Rule definition")}</h2>
                 {rule.sourceFile && (editing || !rule.yamlContent) && <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{rule.sourceFile}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {editing ? <>
-                  <Button variant="outline" className="min-h-11" disabled={!!pending} onClick={() => { setEditing(false); setMessage(""); }}>Cancel</Button>
-                  <Button className="min-h-11" disabled={!!pending || !valid} onClick={() => change("save")}>{pending === "save" ? "Saving…" : "Save definition"}</Button>
+                  <Button variant="outline" className="min-h-11" disabled={!!pending} onClick={() => { setEditing(false); setMessage(""); }}>{t("Cancel")}</Button>
+                  <Button className="min-h-11" disabled={!!pending || !valid} onClick={() => change("save")}>{pending === "save" ? t("Saving…") : t("Save definition")}</Button>
                 </> : <>
-                  {rule.yamlContent && <Button variant="outline" className="min-h-11" disabled={!!pending} onClick={() => change("file")}>{pending === "file" ? "Writing…" : "Write YAML file"}</Button>}
+                  {rule.yamlContent && <Button variant="outline" className="min-h-11" disabled={!!pending} onClick={() => change("file")}>{pending === "file" ? t("Writing…") : t("Write YAML file")}</Button>}
                   <Button variant="outline" className="min-h-11" disabled={!!pending} onClick={startEdit}>
-                    <Pencil aria-hidden />{rule.yamlContent ? "Edit YAML" : "Add definition"}
+                    <Pencil aria-hidden />{rule.yamlContent ? t("Edit YAML") : t("Add definition")}
                   </Button>
                 </>}
               </div>
             </div>
-            {message && <p role="status" className="border-b px-5 py-3 text-sm">{message}</p>}
+            {message && <p role="status" className="border-b px-5 py-3 text-sm">{t(message)}</p>}
             <div className="min-w-0 p-3 sm:p-4">
               {editing ? <fieldset disabled={pending === "save"} className="min-w-0"><RuleEditor value={draft} originalValue={rule.yamlContent} expectedRuleId={rule.id} onChange={setDraft} onValidityChange={setValid} /></fieldset>
                 : rule.yamlContent ? <YamlHighlight code={rule.yamlContent} filePath={rule.sourceFile} />
-                : <p className="p-1 text-sm text-muted-foreground">No YAML definition has been saved.</p>}
+                : <p className="p-1 text-sm text-muted-foreground">{t("No YAML definition has been saved.")}</p>}
             </div>
           </section>
           <section className="min-w-0 border-t pt-4" aria-labelledby="rule-current-findings">
             <div className="flex flex-wrap items-center justify-between gap-x-4">
-              <h2 id="rule-current-findings" className="text-lg font-semibold">Current findings</h2>
-              <Link href={"/findings?ruleId=" + encodeURIComponent(id)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline">Open findings <ArrowRight aria-hidden className="size-4" /></Link>
+              <h2 id="rule-current-findings" className="text-lg font-semibold">{t("Current findings")}</h2>
+              <Link href={"/findings?ruleId=" + encodeURIComponent(id)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline">{t("Open findings")} <ArrowRight aria-hidden className="size-4" /></Link>
             </div>
             {stats.totalFindings ? (
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  {stats.totalFindings.toLocaleString()} current · {stats.filePathCount.toLocaleString()} distinct {stats.filePathCount === 1 ? "path" : "paths"} · {Math.round(stats.avgConfidence * 100)}% average confidence
+                  {t(stats.filePathCount === 1 ? "{count} current · {paths} distinct path · {confidence}% average confidence" : "{count} current · {paths} distinct paths · {confidence}% average confidence", { count: stats.totalFindings.toLocaleString(locale), paths: stats.filePathCount.toLocaleString(locale), confidence: Math.round(stats.avgConfidence * 100) })}
                 </p>
                 <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">{Object.entries(stats.statusBreakdown).map(([status, count]) => (
-                  <div key={status} className="flex gap-1.5"><dt className="capitalize text-muted-foreground">{status.replaceAll("_", " ")}</dt><dd className="font-medium tabular-nums">{count}</dd></div>
+                  <div key={status} className="flex gap-1.5"><dt className="capitalize text-muted-foreground">{t(status.replaceAll("_", " "))}</dt><dd className="font-medium tabular-nums">{count}</dd></div>
                 ))}</dl>
                 {stats.topFiles.length > 0 && <>
-                  <h3 className="text-sm font-medium">Paths with the most findings</h3>
+                  <h3 className="text-sm font-medium">{t("Paths with the most findings")}</h3>
                   <ul className="divide-y border-y">{stats.topFiles.map((file) => (
                     <li key={file.path} className="flex items-baseline justify-between gap-4 py-2 text-sm">
-                      <span className="min-w-0 break-all font-mono text-xs">{file.path || "Path unavailable"}</span>
+                      <span className="min-w-0 break-all font-mono text-xs">{file.path || t("Path unavailable")}</span>
                       <span className="tabular-nums">{file.count}</span>
                     </li>
                   ))}</ul>
                 </>}
               </div>
-            ) : <p className="mt-1 text-sm text-muted-foreground">No current findings for this rule.</p>}
+            ) : <p className="mt-1 text-sm text-muted-foreground">{t("No current findings for this rule.")}</p>}
           </section>
         </div>
 
-        <aside aria-label="Rule configuration" className="min-w-0 self-start border-t pt-4 xl:border-t-0 xl:border-l xl:pt-1 xl:pl-6">
-          <h2 className="font-semibold">Configuration</h2>
+        <aside aria-label={t("Rule configuration")} className="min-w-0 self-start border-t pt-4 xl:border-t-0 xl:border-l xl:pt-1 xl:pl-6">
+          <h2 className="font-semibold">{t("Configuration")}</h2>
           <dl className="mt-1 divide-y text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <dt className="text-muted-foreground">Rule state</dt>
-              <dd><Button role="switch" aria-label="Enable rule" aria-checked={rule.enabled} variant="outline" className="min-h-11" disabled={!!pending} onClick={() => change("state")}>
-                <span aria-hidden className={rule.enabled ? "size-2 rounded-full bg-primary" : "size-2 rounded-full border border-muted-foreground"} />{rule.enabled ? "Enabled" : "Disabled"}
+              <dt className="text-muted-foreground">{t("Rule state")}</dt>
+              <dd><Button role="switch" aria-label={t("Enable rule")} aria-checked={rule.enabled} variant="outline" className="min-h-11" disabled={!!pending} onClick={() => change("state")}>
+                <span aria-hidden className={rule.enabled ? "size-2 rounded-full bg-primary" : "size-2 rounded-full border border-muted-foreground"} />{rule.enabled ? t("Enabled") : t("Disabled")}
               </Button></dd>
             </div>
-            <div className="py-3"><dt className="text-xs text-muted-foreground">Languages</dt><dd className="mt-1">{languages.join(", ") || "Unspecified"}</dd></div>
-            {rule.cweId !== null && <div className="py-2"><dt className="sr-only">CWE classification</dt><dd>
+            <div className="py-3"><dt className="text-xs text-muted-foreground">{t("Languages")}</dt><dd className="mt-1">{languages.join(", ") || t("Unspecified")}</dd></div>
+            {rule.cweId !== null && <div className="py-2"><dt className="sr-only">{t("CWE classification")}</dt><dd>
               <a href={"https://cwe.mitre.org/data/definitions/" + rule.cweId + ".html"} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-primary hover:underline">
                 CWE-{rule.cweId} <ExternalLink aria-hidden className="size-3.5" />
               </a>
             </dd></div>}
-            {rule.owaspCategory && <div className="py-3"><dt className="text-xs text-muted-foreground">OWASP category</dt><dd className="mt-1">{rule.owaspCategory}</dd></div>}
+            {rule.owaspCategory && <div className="py-3"><dt className="text-xs text-muted-foreground">{t("OWASP category")}</dt><dd className="mt-1">{rule.owaspCategory}</dd></div>}
           </dl>
-          {stateMessage && <p role="status" className="mt-2 text-sm text-muted-foreground">{stateMessage}</p>}
+          {stateMessage && <p role="status" className="mt-2 text-sm text-muted-foreground">{t(stateMessage)}</p>}
         </aside>
       </div>
     </article>

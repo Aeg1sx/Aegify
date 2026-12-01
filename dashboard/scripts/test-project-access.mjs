@@ -44,7 +44,7 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(AUTH_|AEGIFY_UPLOAD_|RESEND_|DATABASE_URL)/.test(key)));
     Object.assign(environment, { NODE_ENV: "production", DATABASE_URL: dbUrl, NEXT_TELEMETRY_DISABLED: "1", AUTH_SECRET: secret, ENCRYPTION_SECRET: randomBytes(32).toString("hex"), AUTH_URL: origin, AUTH_ALLOWED_DOMAINS: "example.test", AUTH_ADMIN_EMAILS: "root@example.test", AUTH_GITHUB_ID: "synthetic-client", AUTH_GITHUB_SECRET: "synthetic-provider-secret", AUTH_LOCAL_ENABLED: "false", AEGIFY_UPLOAD_TOKEN: "", AEGIFY_UPLOAD_PROJECT_ID: "" });
     const cookies = {};
-    for (const id of ["root", "alice", "bob", "outside"]) {
+    for (const id of ["root", "alice", "bob", "outside", "revoked"]) {
       await db.user.create({ data: { id, email: `${id}@example.test` } });
       cookies[id] = await encode({ secret, salt: "authjs.session-token", maxAge: 3600, token: { sub: id, sessionVersion: 0, authStartedAt: Date.now(), provider: "github" } });
     }
@@ -208,6 +208,15 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const nextDirectory = await call("/api/repos?provider=github&start=6");
     assert.deepEqual(nextDirectory.repos, []);
     assert.deepEqual(nextDirectory.next, {});
+    const privateStats = await call("/api/stats?projectId=" + b.id);
+    assert.equal(privateStats.totalScans, 0);
+    assert.equal(privateStats.totalFindings, 0);
+    assert.ok(!privateStats.projects.some(project => project.id === b.id));
+    assert.equal(privateStats.dailyScans.length, 7);
+    assert.ok(privateStats.dailyScans.every(day => day.count === 0));
+    const ownStats = await call("/api/stats?projectId=" + a.id);
+    assert.ok(ownStats.totalScans >= 1 && ownStats.dailyScans.some(day => day.count > 0));
+    assert.ok(ownStats.projects.some(project => project.id === a.id));
     for (const path of [`/api/findings?projectId=${b.id}&language=Python&search=BRAVO`, `/api/scans?projectId=${b.id}`, `/api/endpoints?projectId=${b.id}`]) assert.equal((await call(path)).total, 0);
     for (const path of [`/api/projects/${b.id}`, `/api/scans/${sb.id}`, `/api/scans/${sb.id}/progress`, `/api/findings/${fb.id}`, `/api/findings/${fb.id}/graph`, `/api/findings/${fb.id}/report`, `/api/graph/${sb.id}`, `/api/endpoints/${eb.id}`, `/api/endpoints/import-openapi?scanId=${sb.id}`, `/api/agent-runs/${rb.id}`, `/api/llm-jobs/${jb.id}`, `/api/llm-jobs/${jb.id}/reviews`, `/api/llm-jobs/${jb.id}/reviews/${savedHistory.reviews[0].id}`, `/api/llm-scan/${sb.id}`, `/api/projects/${b.id}/members`, `/api/projects/${b.id}/tokens`, `/api/projects/${b.id}/audit`]) await call(path, { status: 404 });
     const viewerFinding = await call(`/api/findings/${fa.id}`, { user: "bob" });
@@ -235,9 +244,11 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
       version: 1, digest: "a".repeat(64), input_status: "processed", omitted_files: 0, omitted_routes: 0,
       files: [{ repository_id: "edge", path: "deploy/kong.yml", sha256: "b".repeat(64), diagnostics: [],
         routes: [{ schema_path: "kong.3.0", document: 1, line: 7, route_name: "catalog",
-          status: "resolved", reason: "manifest_service_name", repository_ids: ["catalog-service"] },
+          status: "resolved", reason: "manifest_service_name", repository_ids: ["catalog-service"],
+          coordinates: { upstream_host: "catalog.example.test", host_status: "recorded", api_paths: ["/v2/catalog"], withheld_paths: 0, truncated_paths: 0 } },
         { schema_path: "kong.3.0", document: 1, line: 9, route_name: "pool",
-          status: "unresolved", reason: "kong_upstream_pool", repository_ids: [] }] },
+          status: "unresolved", reason: "kong_upstream_pool", repository_ids: [],
+          coordinates: { upstream_host: null, host_status: "unavailable", api_paths: [], withheld_paths: 1, truncated_paths: 2 } }] },
         { repository_id: "platform", path: "spring/application.yml", sha256: "c".repeat(64), diagnostics: [],
           routes: Array.from({ length: 26 }, (_, index) => ({
             schema_path: "spring.cloud.gateway.routes", document: 1, line: index + 2, route_name: "orders-" + index,
@@ -402,6 +413,37 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const foreignEvent = await db.auditEvent.create({ data: {
       projectId: b.id, actorId: "history-fixture", action: "project.review", targetId: b.id, details: "FOREIGN-AUDIT-RECORD",
     } });
+    assert.equal((await call("/api/account/access")).auditReader, true);
+    assert.equal((await call("/api/account/access", { user: "outside" })).auditReader, false);
+    await call("/api/audit", { user: null, status: 401 });
+    await call("/api/audit", { user: "outside", status: 403 });
+    await call("/api/audit?format=jsonl", { user: "outside", status: 403 });
+    await call("/api/audit?projectId=" + b.id, { status: 404 });
+    await call("/api/audit?projectId=" + b.id + "&format=jsonl", { status: 404 });
+    const centralFilter = "/api/audit?actor=history-fixture&action=import.reviewed&from=2026-01-01&to=2026-01-01";
+    const central = await call(centralFilter + "&limit=10");
+    assert.deepEqual(central.projects.map(p => p.id), [a.id]);
+    assert.equal(central.events.length, 10);
+    assert.equal(central.events[0].id, records.at(-1).id);
+    assert.ok(central.events.every(event => event.projectId === a.id && !Object.hasOwn(event, "details")));
+    const older = await call(centralFilter + "&limit=10&cursor=" + central.nextCursor);
+    const newer = await call(centralFilter + "&limit=10&direction=newer&cursor=" + older.previousCursor);
+    assert.deepEqual(newer.events, central.events);
+    await call(centralFilter + "&cursor=" + foreignEvent.id, { status: 400 });
+    await call("/api/audit?from=2026-02-29", { status: 400 });
+    await call("/api/audit?from=2026-03-02&to=2026-03-01", { status: 400 });
+    await call("/api/audit?actor=alice&actor=bob", { status: 400 });
+    const filteredExport = await globalThis.fetch(origin + centralFilter + "&format=jsonl", {headers:{cookie:`authjs.session-token=${cookies.alice}`}});
+    assert.equal(filteredExport.status, 200);
+    assert.equal(Number(filteredExport.headers.get("x-aegify-event-count")), records.length);
+    const exportedEvents = (await filteredExport.text()).trimEnd().split("\n").map(line => JSON.parse(line));
+    assert.deepEqual(exportedEvents.map(e => e.id), records.map(r => r.id).reverse());
+    assert.ok(exportedEvents.every(e => !Object.hasOwn(e, "details")));
+    await call("/api/account/revoke-sessions", { user: "revoked", method: "POST" });
+    await call("/api/account/access", { user: "revoked", status: 401 });
+    const globalEvents = await call("/api/audit?action=account.sessions.revoked", { user: "root" });
+    assert.ok(globalEvents.events.some(e => e.projectId === null && e.actorId === "revoked" && e.targetId === "revoked"));
+    assert.equal((await call("/api/audit?action=account.sessions.revoked")).events.length, 0);
     const observed = await db.auditEvent.findMany({ where: { projectId: a.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const firstAudit = await call(logUrl);
     assert.equal(firstAudit.events.length, 100); assert.ok(firstAudit.nextCursor);

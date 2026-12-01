@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ function Timestamp({ value }: { value: string }) {
   );
 }
 export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinished: () => void }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [state, setState] = useState<JobState | null>(null);
   const [before, setBefore] = useState<number | null>(null);
@@ -116,7 +118,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
       </p>
     ) : !state ? (
       <p role="status" className="text-sm text-muted-foreground">
-        Loading scan activity…
+        {t("Loading scan activity…")}
       </p>
     ) : null;
   const { job, observation, scan } = state;
@@ -127,10 +129,10 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
     : job.status[0].toUpperCase() + job.status.slice(1);
   const percent = Math.round(Math.min(1, Math.max(0, scan.progressPercent)) * 100);
   return (
-    <section aria-label="Source scan job" className="workbench-panel min-w-0">
+    <section aria-label={t("Source scan job")} className="workbench-panel min-w-0">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
         <div>
-          <h2 className="text-sm text-muted-foreground">Source scan</h2>
+          <h2 className="text-sm text-muted-foreground">{t("Source scan")}</h2>
           <p role="status" aria-atomic="true" className="mt-1 text-lg font-semibold">
             {status}
           </p>
@@ -139,12 +141,12 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
           <div className="flex flex-wrap gap-2">
             {observation && (
               <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => act("cancel")}>
-                Cancel scan
+                {t("Cancel scan")}
               </Button>
             )}
             {["failed", "cancelled", "partial"].includes(job.status) && (
               <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => act("retry")}>
-                Retry {job.commitSha ? "same commit" : "scan"}
+                {t("Retry")} {job.commitSha ? "same commit" : "scan"}
               </Button>
             )}
           </div>
@@ -165,10 +167,10 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
           </p>
         ) : phase === "retry_scheduled" || phase === "retry_ready" ? (
           <p>
-            The previous attempt stopped.{" "}
+            {t("The previous attempt stopped.")}{" "}
             {observation?.at && (
               <>
-                Eligible for another attempt at <Timestamp value={observation.at} />.
+                {t("Eligible for another attempt at")} <Timestamp value={observation.at} />.
               </>
             )}
           </p>
@@ -177,7 +179,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
         )}
         {observation && !state.workerAvailable && (
           <p className="border-l-2 border-input pl-3 text-muted-foreground">
-            No recent scan worker heartbeat. Check the worker service.
+            {t("No recent scan worker heartbeat. Check the worker service.")}
           </p>
         )}
         {inProgress && scan.progressPhaseName !== "starting" && (
@@ -190,26 +192,26 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
               className="block h-2 w-full accent-primary"
               max={100}
               value={percent}
-              aria-label="Scan progress"
+              aria-label={t("Scan progress")}
             />
           </div>
         )}
         <dl className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
           <div>
-            <dt className="text-muted-foreground">Attempts used</dt>
+            <dt className="text-muted-foreground">{t("Attempts used")}</dt>
             <dd className="mt-1 tabular-nums">
               {job.attempts} of {job.maxAttempts}
             </dd>
           </div>
           {job.commitSha && (
             <div>
-              <dt className="text-muted-foreground">Pinned commit</dt>
+              <dt className="text-muted-foreground">{t("Pinned commit")}</dt>
               <dd className="mt-1 font-mono">{job.commitSha.slice(0, 12)}</dd>
             </div>
           )}
           {job.heartbeatAt && (
             <div>
-              <dt className="text-muted-foreground">Job heartbeat</dt>
+              <dt className="text-muted-foreground">{t("Job heartbeat")}</dt>
               <dd className="mt-1">
                 <Timestamp value={job.heartbeatAt} />
               </dd>
@@ -223,7 +225,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
         )}
         <details className="group border-t">
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
-            Activity and evidence
+            {t("Activity and evidence")}
             {observation && before === null && state.events[0] && (
               <span className="mt-2 block break-words pl-4 text-xs font-normal leading-5 text-muted-foreground group-open:hidden">
                 <Timestamp value={state.events[0].createdAt} /> · {state.events[0].message}
@@ -231,7 +233,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
             )}
           </summary>
           {state.events.length > 0 && (
-            <ol className="divide-y" aria-label="Scan activity">
+            <ol className="divide-y" aria-label={t("Scan activity")}>
               {state.events.map((event) => (
                 <li
                   key={event.id}
@@ -248,7 +250,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
           <div className="flex flex-wrap gap-2">
             {before !== null && (
               <Button variant="outline" className="min-h-11" onClick={() => setBefore(null)}>
-                Latest activity
+                {t("Latest activity")}
               </Button>
             )}
             {state.nextBefore !== null && (
@@ -258,18 +260,18 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
                 disabled={loadedBefore !== before}
                 onClick={() => setBefore(state.nextBefore)}
               >
-                Earlier activity
+                {t("Earlier activity")}
               </Button>
             )}
           </div>
           {job.sourceDigest && (
             <p className="mt-3 break-all text-xs text-muted-foreground">
-              Source snapshot <code>{job.sourceDigest}</code>
+              {t("Source snapshot")} <code>{job.sourceDigest}</code>
             </p>
           )}
           {job.resultDigest && (
             <p className="mt-2 break-all text-xs text-muted-foreground">
-              Report digest <code>{job.resultDigest}</code>
+              {t("Report digest")} <code>{job.resultDigest}</code>
             </p>
           )}
         </details>

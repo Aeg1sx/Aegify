@@ -221,12 +221,7 @@ class AISTASTOrchestrator:
             and verdict == AIReviewVerdict.LIKELY_TRUE_POSITIVE
             and finding.taint_flow
         ):
-            if origin is None or not any(
-                item.repository_id == origin["repository_id"]
-                and item.path == origin["path"]
-                and item.line_start <= origin["line"] <= item.line_end
-                for item in citations
-            ):
+            if not sources.covers_origin(origin, citations):
                 session.gaps.append(
                     "Source references do not cover the recorded input to this flow"
                 )

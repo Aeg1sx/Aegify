@@ -69,3 +69,32 @@ test("full-size workspace imports preserve ambiguous owners within the detail bu
   owners[0] = "a".repeat(2048);
   assert.throws(() => parseGatewayInventory(data), /Invalid or unsupported gateway inventory/);
 });
+
+test("optional route coordinates survive storage with sanitized host and API patterns", () => {
+  const fixtureWith = (patch: object = {}) => {
+    const input = fixture();
+    Object.assign(input.files[0].routes[0], { coordinates: {
+      upstream_host: "orders.svc.cluster.local", host_status: "recorded", api_paths: ["/v1/orders"],
+      withheld_paths: 1, truncated_paths: 2, headers: ["private-test-marker"], ...patch,
+    } });
+    return input;
+  };
+  const parsed = parseGatewayInventory(fixtureWith());
+  assert.ok(parsed);
+  assert.deepEqual(parsed.files[0].routes[0].coordinates, { upstreamHost: "orders.svc.cluster.local", hostStatus: "recorded",
+    apiPaths: ["/v1/orders"], withheldPaths: 1, truncatedPaths: 2 });
+  assert.equal(parsed.files[0].routes[2].coordinates, undefined);
+  const stored = gatewayStorage(parsed);
+  assert.deepEqual(storedGatewayReview(stored.data), parsed);
+  assert.ok(!stored.data.details.includes("private-test-marker"));
+  for (const payload of [
+    { upstream_host: "user@service.invalid" }, { upstream_host: "sk-private.example" },
+    { upstream_host: "example.invalid\n" }, { host_status: "unavailable" }, { api_paths: Array(9).fill("/ok") },
+    { api_paths: ["/bad?query=value"] }, { api_paths: ["/token/private"] }, { api_paths: ["/foo%2fbar"] },
+    { api_paths: ["/path/.."] }, { api_paths: ["/x", "/x"] }, { api_paths: ["~/private"] },
+    { api_paths: ["/{springVariable}"] }, { api_paths: ["/path\n"] }, { truncated_paths: -1 },
+  ]) assert.throws(() => parseGatewayInventory(fixtureWith(payload)), /Invalid or unsupported gateway inventory/);
+  const spring = fixtureWith({ api_paths: ["/v1/{order}", "/orders/**"] });
+  spring.files[0].routes[0].schema_path = "spring.cloud.gateway.routes";
+  assert.equal(parseGatewayInventory(spring)?.files[0].routes[0].coordinates?.apiPaths.length, 2);
+});

@@ -63,6 +63,12 @@ def _check_review(review: AIReview, finding: Finding, sources: SourceCatalog) ->
         return "" if any(gap.strip() for gap in review.evidence_gaps) else "missing_evidence_gap"
     if not sources.covers_finding(finding, review.citations):
         return "incomplete_source_range"
+    if (
+        review.verdict == AIReviewVerdict.LIKELY_TRUE_POSITIVE
+        and finding.taint_flow is not None
+        and not sources.covers_origin(sources.flow_origin(finding), review.citations)
+    ):
+        return "incomplete_flow_origin"
     support = (
         review.evidence_for
         if review.verdict == AIReviewVerdict.LIKELY_TRUE_POSITIVE

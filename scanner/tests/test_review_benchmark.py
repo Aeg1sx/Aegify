@@ -101,6 +101,9 @@ def review_inputs(tmp_path: Path):
         ("other_request", 3, "unsupported_citation"),
         ("different_manifest", 3, "source_manifest_mismatch"),
         ("tampered_excerpt", 3, "unsupported_citation"),
+        ("origin_outside_citations", 3, "incomplete_flow_origin"),
+        ("origin_unavailable", 3, "incomplete_flow_origin"),
+        ("origin_cited", 0, ""),
         ("missing_facts", 3, "missing_rationale"),
         ("stopped_provider", 3, "unfinished_review"),
         ("expected_abstention", 0, ""),
@@ -129,6 +132,26 @@ def test_labeled_review_replay(review_inputs, change, exit_code, gap):
         review["trace"]["source_manifest"] = "sha256:" + "a" * 64
     elif change == "tampered_excerpt":
         review["tools_used"][0]["evidence"]["content"] = "different text"
+    elif change in {"origin_outside_citations", "origin_unavailable", "origin_cited"}:
+        origin = "other.py" if change == "origin_unavailable" else "src/app.py"
+        scan["findings"][0]["taint_flow"] = {
+            "source": {
+                "variable": "name",
+                "source_type": "argument",
+                "file_path": origin,
+                "line": 2 if change == "origin_cited" else 1,
+            },
+            "sink": {
+                "function": "greet",
+                "file_path": "src/app.py",
+                "line": 3,
+                "sink_type": "return",
+            },
+        }
+        review.update(
+            verdict="likely_true_positive", evidence_for=["The reported value is returned."]
+        )
+        reference["cases"][0]["expected"] = "likely_true_positive"
     elif change == "missing_facts":
         review["evidence_against"] = []
     elif change == "stopped_provider":

@@ -42,7 +42,15 @@ const diagnostics = [
   "no_supported_gateway_declarations",
 ] as const;
 
+export interface GatewayRouteCoordinates {
+  upstreamHost: string | null;
+  hostStatus: "recorded" | "unavailable" | "withheld";
+  apiPaths: string[];
+  withheldPaths: number;
+  truncatedPaths: number;
+}
 export interface GatewayRouteReview {
+  coordinates?: GatewayRouteCoordinates;
   schema: string;
   document: number;
   line: number;
@@ -92,6 +100,38 @@ function digest(value: unknown): string {
   return value;
 }
 
+function safeLabel(value: string): boolean {
+  const sensitive = /(?:^|[-_.])(?:password|passwd|secret|credential|bearer|api[-_]?key|access[-_]?key|(?:refresh[-_]?|access[-_]?|session[-_]?)?token)(?:$|[-_.])|^(?:gh[pousr]_|github_pat_|sk[-_]|a(?:kia|sia)[a-z0-9]{16}$|xox[baprs]-)/i;
+  return !sensitive.test(value) && !/^(?:[0-9a-f]{12,}|[0-9a-f]{8}-[0-9a-f-]{20,})$/i.test(value)
+    && !(value.length >= 20 && /^[a-z0-9]+$/i.test(value) && /\d/.test(value));
+}
+function safeHost(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 253 && !/[^a-z0-9.-]/.test(value)
+    && value.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label) && safeLabel(label));
+}
+function safeApiPath(value: unknown, spring: boolean): value is string {
+  if (typeof value !== "string" || value.length > 160 || !value.startsWith("/") || /[^A-Za-z0-9_./{}*-]/.test(value)) return false;
+  if (value === "/") return true;
+  const path = value.endsWith("/") ? value.slice(0, -1) : value;
+  return path.slice(1).split("/").every((part) =>
+    (/^[A-Za-z0-9_.-]{1,48}$/.test(part) && part !== "." && part !== ".." && safeLabel(part))
+    || (spring && /^(?:\*{1,2}|\{\*?[A-Za-z_][A-Za-z0-9_]{0,31}\})$/.test(part)));
+}
+function routeCoordinates(value: unknown, schema: string, reason: keyof typeof reasonStatus): GatewayRouteCoordinates | undefined {
+  if (value === undefined || value === null) return undefined;
+  const data = record(value);
+  const hostStatus = data.host_status;
+  requireValue(hostStatus === "recorded" || hostStatus === "unavailable" || hostStatus === "withheld");
+  const upstreamHost = data.upstream_host;
+  requireValue(hostStatus === "recorded" ? safeHost(upstreamHost) : upstreamHost === null);
+  const knownHost = reason === "manifest_service_name" || reason === "multiple_manifest_owners" || reason === "no_manifest_owner";
+  requireValue(knownHost === (hostStatus !== "unavailable"));
+  const apiPaths = array(data.api_paths, 8);
+  requireValue(apiPaths.every((item): item is string => safeApiPath(item, schema.startsWith("spring."))) && new Set(apiPaths).size === apiPaths.length);
+  return { upstreamHost: upstreamHost as string | null, hostStatus, apiPaths,
+    withheldPaths: count(data.withheld_paths), truncatedPaths: count(data.truncated_paths) };
+}
+
 function route(value: unknown): GatewayRouteReview {
   const row = record(value);
   const schema = schemas.find((option) => row.schema_path === option);
@@ -105,7 +145,8 @@ function route(value: unknown): GatewayRouteReview {
   requireValue(owners.every(validRepo) && new Set(owners).size === owners.length);
   requireValue(reason === "manifest_service_name" ? owners.length === 1
     : reason === "multiple_manifest_owners" ? owners.length >= 2 : owners.length === 0);
-  return { schema, name, document: count(row.document, 1), line: count(row.line, 1), status, reason, owners };
+  const coordinates = routeCoordinates(row.coordinates, schema, reason);
+  return { ...(coordinates && { coordinates }), schema, name, document: count(row.document, 1), line: count(row.line, 1), status, reason, owners };
 }
 
 export function parseGatewayInventory(value: unknown): GatewayReview | null {
@@ -121,6 +162,7 @@ export function parseGatewayInventory(value: unknown): GatewayReview | null {
   let routeCount = 0;
   let ownerReferences = 0;
   let ownerCharacters = 0;
+  let pathCharacters = 0;
   const files = array(input.files, 128).map((value): GatewayFileReview => {
     const file = record(value);
     requireValue(file.repository_id === "" || validRepo(file.repository_id));
@@ -141,6 +183,10 @@ export function parseGatewayInventory(value: unknown): GatewayReview | null {
     requireValue(file.sha256 !== null || (rows.length === 0 && issues.includes("unreadable_or_size_limit")));
     const routes = rows.map((value) => {
       const review = route(value);
+      if (review.coordinates) {
+        for (const path of review.coordinates.apiPaths) pathCharacters += path.length;
+        requireValue(pathCharacters <= 256 * 1024);
+      }
       ownerReferences += review.owners.length;
       requireValue(ownerReferences <= maxOwnerReferences);
       // Repository IDs are ASCII. Their text alone must fit the stored detail budget.

@@ -52,3 +52,9 @@ cmp /tmp/tls-first.json /tmp/tls-repeat.json
 The first command retrieves missing files from the pinned upstream commits. Every run checks the byte count and SHA-256, starts a fresh scanner process per module, and verifies its reported source identity, rule coverage and completion status. The scanner parses source with the model disabled. A changed-byte control stopped before grading.
 
 Both established Python TLS rule IDs participate. Multiple hits on one labeled site count once. Unmatched locations appear under `outside_labels` and need their own review. An incomplete scan produces an unscored label. Exit 0 means all labels agreed, exit 1 indicates a mismatch, and exit 3 indicates incomplete coverage. The recorded candidate returns 1. [Evaluator](evaluate.py) · [Static controls](../../tests/test_python_tls.py)
+
+## Go client configuration control
+
+An upstream HTTP/2 transport test contains an inline Go client configuration that disables the standard peer checks. Aegify previously emitted no CWE-295 advisory for this file. It now locates the option on line 48. The same file with that single boolean set to false stays clear. The upstream file has SHA-256 `ba63b6c2150be9ff6ce1f8be656b36412bed75219b9033ee889f1d66dd7e6c8a`. This control uses a test configuration and does not measure application-level exploitability. [Upstream source](https://github.com/golang/net/blob/v0.59.0/http2/transport_configure_test.go#L48)
+
+The rule recognizes inline Go `crypto/tls.Config` values in `net/http.Transport.TLSClientConfig`, `tls.Client`, `tls.Dial` and `tls.DialWithDialer`. It reports the option's own line as a candidate requiring review. Configurations supplied by variable, configurations with custom verification callbacks and server-only uses are outside this check. [Go TLS configuration](https://pkg.go.dev/crypto/tls#Config)

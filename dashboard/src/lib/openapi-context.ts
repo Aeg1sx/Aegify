@@ -20,10 +20,22 @@ export async function endpointContractContext(db: Prisma.TransactionClient, endp
 }
 
 /** Only overlapping handlers in the same scan/repository can supply review context. */
-export async function findingContractContext(db: Prisma.TransactionClient, finding: { scanId: string; repositoryId: string; filePath: string; lineStart: number; lineEnd: number }) {
+type FindingRange = { scanId: string; repositoryId: string; filePath: string; lineStart: number; lineEnd: number };
+
+export async function findingSourceHandlers(db: Prisma.TransactionClient, finding: FindingRange, take: number) {
   if (finding.lineStart < 1 || finding.lineEnd < finding.lineStart) return [];
-  const endpoints = await db.endpoint.findMany({ where: { scanId: finding.scanId, repositoryId: finding.repositoryId, filePath: finding.filePath, framework: { not: "OpenAPI" }, lineStart: { gte: 1, lte: finding.lineEnd }, lineEnd: { gte: finding.lineStart } }, take: 5, orderBy: { id: "asc" } });
-  const contexts = await Promise.all(endpoints.filter((endpoint) => endpoint.lineEnd >= endpoint.lineStart).map(async (endpoint) => ({ endpointId: endpoint.id, ...(await endpointContractContext(db, endpoint)) })));
+  const endpoints = await db.endpoint.findMany({
+    where: { scanId: finding.scanId, repositoryId: finding.repositoryId, filePath: finding.filePath, framework: { not: "OpenAPI" },
+      lineStart: { gte: 1, lte: finding.lineEnd }, lineEnd: { gte: finding.lineStart } },
+    select: { id: true, scanId: true, repositoryId: true, method: true, path: true, filePath: true, framework: true, handlerFunction: true, lineStart: true, lineEnd: true, authRequired: true },
+    take, orderBy: { id: "asc" },
+  });
+  return endpoints.filter(endpoint => endpoint.lineEnd >= endpoint.lineStart);
+}
+
+export async function findingContractContext(db: Prisma.TransactionClient, finding: FindingRange) {
+  const endpoints = await findingSourceHandlers(db, finding, 5);
+  const contexts = await Promise.all(endpoints.map(async (endpoint) => ({ endpointId: endpoint.id, ...(await endpointContractContext(db, endpoint)) })));
   return contexts.filter((context) => context.references.length);
 }
 
