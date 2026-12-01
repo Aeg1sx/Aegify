@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormatter } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -51,13 +52,13 @@ interface Project {
   severities: Record<string, number>;
 }
 
-const dateDateOptions = {
+const scanDate = dateFormatter({
   month: "short",
   day: "numeric",
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
-} as const;
+});
 const countLabel = (count: number, noun: string) =>
   count.toLocaleString() + " " + noun + (count === 1 ? "" : "s");
 
@@ -100,7 +101,7 @@ function ScanRow({ scan, repository }: { scan: Scan; repository: string }) {
           </span>
         </div>
         <div className="project-scan-time">
-          <time dateTime={scan.createdAt}>{new Intl.DateTimeFormat(locale, dateDateOptions).format(new Date(scan.createdAt))}</time>
+          <time dateTime={scan.createdAt}>{scanDate[locale].format(new Date(scan.createdAt))}</time>
           {measures.length > 0 && <span>{measures.join(" · ")}</span>}
         </div>
       </Link>

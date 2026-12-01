@@ -33,7 +33,7 @@ const FIELDS: Record<Exclude<Section, "security">, Field[]> = {
     { key: "llm.enabled", label: "Enable AI review", kind: "boolean", heading: "Review policy", hint: "Reviewers decide how to triage each finding." },
     { key: "llm.auto_verify", label: "Automatically request AI review", kind: "boolean" },
     { key: "llm.verify_threshold", label: "Review confidence threshold", kind: "number", min: 0, max: 1, step: 0.05, hint: "Enter a value from 0 to 1." },
-    { key: "llm.language", label: "Finding analysis language", kind: "select", options: [["en", "English"], ["ko", "Korean"], ["ja", "Japanese"], ["zh", "Chinese"], ["es", "Spanish"], ["de", "German"], ["fr", "French"], ["pt", "Portuguese"]], hint: "Applies to finding-analysis prose. Agent interface labels and generated agent explanations use English." },
+    { key: "llm.language", label: "Finding analysis language", kind: "select", options: [["en", "English"], ["ko", "Korean"], ["ja", "Japanese"], ["zh", "Chinese"], ["es", "Spanish"], ["de", "German"], ["fr", "French"], ["pt", "Portuguese"]], hint: "Sets the language of finding analyses. The dashboard has its own language switch. Agent-generated explanations use English." },
   ],
   slack: [
     { key: "slack.enabled", label: "Enable Slack notifications", kind: "boolean" },

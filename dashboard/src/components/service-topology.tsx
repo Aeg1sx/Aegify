@@ -86,14 +86,14 @@ export function ServiceTopology({ scanId, inventory, coverage, counts }: Props) 
                 if (!model.connections.get(file)?.has(owner)) return null;
                 const y1 = ordinate(fi,visibleFiles.length), y2 = ordinate(oi,owners.length);
                 return <path key={fi + "/" + oi} className={owner === selected ? styles.activeEdge : styles.edge}
-                  d={`M 180 ${y1} C 296 ${y1}, 319 ${y2}, 445 ${y2}`}><title>{file.path} → {owner}</title></path>;
+                  d={`M 180 ${y1} C 296 ${y1}, 319 ${y2}, 445 ${y2}`}><title>{file.path + " → " + owner}</title></path>;
               }))}
               {visibleFiles.map((f,i) => <g key={i} transform={"translate(14 "+ordinate(i,visibleFiles.length)+")"}>
                 <rect x="0" y="-22" width="166" height="44" rx="6" className={styles.gatewayBox}/>
                 <Network x="10" y="-9" width="18" height="18" className={styles.gatewayGlyph}/>
                 <text x="37" y="-1" className={styles.nodeTitle}>{short(f.repositoryId,19)}</text>
                 <text x="37" y="13" className={styles.nodeMeta}>{classify(f)} / {short(basename(f.path),11)}</text>
-                <title>{f.repositoryId} / {f.path}</title>
+                <title>{f.repositoryId + " / " + f.path}</title>
               </g>)}
               {owners.map((owner,i) => <g key={owner} transform={"translate(445 "+ordinate(i,owners.length)+")"}
                 role="button" tabIndex={0} aria-label={t("Inspect {repository}", { repository: owner })} aria-pressed={selected === owner}
@@ -102,7 +102,7 @@ export function ServiceTopology({ scanId, inventory, coverage, counts }: Props) 
                 <FolderGit2 x="11" y="-8" width="16" height="16" />
                 <text x="38" y="4" className={styles.nodeTitle}>{short(owner,21)}</text>
                 <text x="221" y="4" textAnchor="end" className={styles.nodeMeta}>{model.byOwner.get(owner)!.length}</text>
-                <title>{owner} — {t("{count} route declarations", {count: model.byOwner.get(owner)!.length})}</title>
+                <title>{owner + " — " + t("{count} route declarations", {count: model.byOwner.get(owner)!.length})}</title>
               </g>)}
             </svg>
             {graphFiles.length > visibleFiles.length && <p>{t("{shown} of {total} matching configurations shown. Choose a configuration to inspect the others.", {shown: visibleFiles.length, total: graphFiles.length})}</p>}
