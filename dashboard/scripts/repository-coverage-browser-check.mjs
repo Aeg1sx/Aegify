@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import process from "node:process";
 
-export async function checkRepositoryCoverage(page, db, origin, cookies, projectId) {
+export async function checkRepositoryCoverage(page, db, origin, call, projectId) {
   const ids = [
     "catalog", "checkout", "delivery", "export", "gateway", "inventory", "notifications",
     "orders", "payments", "receipts", "tax", "warehouse-fulfillment-and-transit-event-processor",
@@ -21,16 +21,10 @@ export async function checkRepositoryCoverage(page, db, origin, cookies, project
   } });
   try {
     const path = "/api/scans/" + scan.id;
-    const get = (url, user) => globalThis.fetch(origin + url, {
-      headers: { Cookie: "authjs.session-token=" + cookies[user] },
-    });
-    const response = await get(path, "alice");
-    assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).repositoryCoverage, sorted);
-    const inaccessible = await get(path, "outside");
-    assert.equal(inaccessible.status, 404);
-    assert.ok(!(await inaccessible.text()).includes(ids.at(-1)));
-    assert.deepEqual((await (await get("/api/scans/" + legacy.id, "alice")).json()).repositoryCoverage, []);
+    assert.deepEqual((await call(path)).repositoryCoverage, sorted);
+    const inaccessible = await call(path, { user: "outside", status: 404 });
+    assert.ok(!JSON.stringify(inaccessible).includes(ids.at(-1)));
+    assert.deepEqual((await call("/api/scans/" + legacy.id)).repositoryCoverage, []);
     const region = 'section[aria-labelledby="repository-coverage"]';
     await page.goto(origin + "/scans/" + legacy.id);
     await page.waitForSelector("#scan-findings");

@@ -20,6 +20,11 @@ RACE = next(
     for r in load_yaml_rules(RULES / "a04-insecure-design/race_conditions.yml")
     if r.definition.id == "AEG-RACE-004"
 )
+SESSION_RACE = next(
+    r
+    for r in load_yaml_rules(RULES / "a04-insecure-design/race_conditions.yml")
+    if r.definition.id == "AEG-RACE-005"
+)
 
 
 def scan(tmp, filename, source, rule):
@@ -29,6 +34,76 @@ def scan(tmp, filename, source, rule):
     assert ast is not None and not ast.parse_error_count
     restored = FileAST.model_validate_json(ast.model_dump_json())
     return rule.evaluate([restored], nx.DiGraph(), [])
+
+
+@pytest.mark.parametrize(
+    "filename,source,lines",
+    [
+        (
+            "cookie.mjs",
+            'async function check() { return { Cookie: "authjs.session-token=" + token }; }',
+            [],
+        ),
+        (
+            "comment.js",
+            "async function read(req) { /* req.session.flag = true */ return req.session.flag; }",
+            [],
+        ),
+        (
+            "read.ts",
+            "async function read(req: any) { const label = req.session.name; return label; }",
+            [],
+        ),
+        (
+            "example.js",
+            'const label = "async worker"; function save(req) { req.session.name = label; }',
+            [],
+        ),
+        ("owners.js", "async function other() {}\nfunction sync(req) { req.session.x = 1; }", []),
+        ("local.js", "async function other() { const uiSession = {}; uiSession.x = 1; }", []),
+        ("lock.js", "async function step(req) { session_lock(); req.session.x = 1; }", [1]),
+        (
+            "session.js",
+            "async function save(req) {\n req.session.name = value;\n req.session.count++;\n}",
+            [2, 3],
+        ),
+        (
+            "scope.ts",
+            "async function save(req: any) {\n req['session'][key] += 1;\n"
+            " req.session.set(key,value);\n}",
+            [2, 3],
+        ),
+        (
+            "template.mjs",
+            "async function save(req) { "
+            "return `req.session.foo = literal ${req.session.foo = value}`; }",
+            [1],
+        ),
+        ("store.py", 'async def store(session):\n    session["name"] = "test"\n', [1, 2]),
+        (
+            "Service.java",
+            "class Service { void worker(Request req) {\n HttpSession session = req.getSession();\n"
+            ' session.setAttribute("name", "test");\n} }',
+            [2, 2],
+        ),
+    ],
+)
+def test_concurrent_session_mutation_requires_javascript_write(tmp_path, filename, source, lines):
+    result = scan(tmp_path, filename, source, SESSION_RACE)
+    assert [finding.line_start for finding in result] == lines
+    assert all(finding.disposition.value == "advisory" for finding in result)
+
+
+def test_session_mutation_uses_the_parsed_source_snapshot(tmp_path):
+    target = tmp_path / "session.mjs"
+    target.write_text("async function store(req) { req.session.name = first; }")
+    parsed = ASTParser().parse_file(target)
+    target.write_text("async function store(req) { return req.session.name; }")
+    findings = SESSION_RACE.evaluate(
+        [FileAST.model_validate_json(parsed.model_dump_json())], nx.DiGraph(), []
+    )
+    assert [item.line_start for item in findings] == [1]
+    assert "name = first" in findings[0].code_snippet
 
 
 @pytest.mark.parametrize(

@@ -49,6 +49,7 @@ from aegify.scanner import (
     java_types,
     javascript_functions,
     javascript_regex,
+    javascript_session,
     python_buffers,
     python_code,
     python_deserialization,
@@ -144,6 +145,9 @@ def parser_fingerprint() -> str:
         ).hexdigest(),
         "javascript_regex": hashlib.sha256(
             Path(javascript_regex.__file__).read_bytes()
+        ).hexdigest(),
+        "javascript_session": hashlib.sha256(
+            Path(javascript_session.__file__).read_bytes()
         ).hexdigest(),
         "python_regex": hashlib.sha256(Path(python_regex.__file__).read_bytes()).hexdigest(),
         "python_redirect": hashlib.sha256(Path(python_redirect.__file__).read_bytes()).hexdigest(),
@@ -953,6 +957,7 @@ class _JavaScriptExtractor(_BaseExtractor):
             imports=imports,
             calls=calls,
             session_expiry=session_expiry.javascript_settings(root, source),
+            javascript_session_mutations=javascript_session.concurrent_writes(root, source),
         )
 
     def _extract_imports(self, root: Node, source: bytes, imports: list[ImportInfo]) -> None:

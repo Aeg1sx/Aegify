@@ -1466,7 +1466,7 @@ async function checkRenderedContrast(page, selector = '#workspace [data-slot="ba
   checks++;
 }
 try {
-  await runAccessIntegration({ verifyBrowser: async ({ origin, cookies, projectId, reportPath, queuedScanId, reviewScanId, sourceScanId, db, environment }) => {
+  await runAccessIntegration({ verifyBrowser: async ({ call, origin, cookies, projectId, reportPath, queuedScanId, reviewScanId, sourceScanId, db, environment }) => {
     const previous = process.env.ENCRYPTION_SECRET;
     process.env.ENCRYPTION_SECRET = environment.ENCRYPTION_SECRET;
     const context = await browser.createBrowserContext();
@@ -1800,7 +1800,7 @@ try {
       const exported = await page.evaluate(async (id) => (await globalThis.fetch("/api/findings/" + id + "/report")).text(), binding.id);
       assert.ok(exported.includes("## Configuration settings") && !exported.includes("## Recorded flow")); checks++;
       assert.ok(exported.includes("Owned test binding with a synthetic value.") && exported.includes("This scan observation")); checks++;
-      await checkRepositoryCoverage(page, db, origin, cookies, projectId);
+      await checkRepositoryCoverage(page, db, origin, call, projectId);
       await checkHistoricalReport(page, db, projectId, origin, dirname(reportPath));
       await page.setViewport({ width: 1280, height: 1000 });
       const shared = await db.finding.findFirstOrThrow({ where: { scanId: uploaded.receipt.scanId, ruleId: "AEG-CF-003" } });

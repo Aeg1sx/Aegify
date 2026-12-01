@@ -22,6 +22,7 @@ from aegify.models import (
 )
 from aegify.rules.base import RuleDefinition, SecurityRule, register_rule
 from aegify.rules.call_options import BooleanOptionSpec
+from aegify.rules.cookie_credentials import matches_cookie_credentials
 from aegify.scanner.python_deserialization import extended_loaders, reader
 from aegify.scanner.python_process import process_input
 from aegify.scanner.python_scope import PythonModules
@@ -104,6 +105,27 @@ class YAMLRule(SecurityRule):
             return self._eval_tls(file_asts, http_only=semantic.kind == "python_http_verify_option")
         if semantic is not None and semantic.kind == "session_expiry":
             return self._eval_session_expiry(file_asts)
+        if semantic is not None and semantic.kind == "javascript_session_mutation":
+            session_findings: list[Finding] = []
+            for ast in file_asts:
+                if ast.language not in {Language.JAVASCRIPT, Language.TYPESCRIPT}:
+                    continue
+                mutations = ast.javascript_session_mutations
+                if len(mutations) > self._MAX_REGEX_FINDINGS_PER_FILE:
+                    self.evaluation_limited = True
+                for line, snippet in mutations[: self._MAX_REGEX_FINDINGS_PER_FILE]:
+                    session_findings.append(
+                        self._create_finding(
+                            file_path=ast.file_path,
+                            line_start=line,
+                            line_end=line,
+                            code_snippet=snippet,
+                            message=self.spec.message,
+                            evidence_state=EvidenceState.CANDIDATE,
+                            disposition=FindingDisposition.ADVISORY,
+                        )
+                    )
+            return session_findings
         if semantic is not None and semantic.kind == "conditional_database_write":
             return self._eval_conditional_writes(file_asts)
         if semantic is not None and semantic.kind == "python_jinja_autoescape":
@@ -853,7 +875,12 @@ class YAMLRule(SecurityRule):
 
             # Match arguments (pre-compiled regex)
             if pattern._args_match_re:
-                if not pattern._args_match_re.search(args_text):
+                if pattern.cookie_credentials:
+                    if not matches_cookie_credentials(
+                        call.arguments, args_text, ast.language, call.callee, pattern._args_match_re
+                    ):
+                        continue
+                elif not pattern._args_match_re.search(args_text):
                     continue
 
             if pattern._missing_args_res:
@@ -1086,6 +1113,11 @@ class PatternSpec:
                 raise ValueError("fetch_query_keys requires a bounded list of parameter names")
             self.fetch_query_keys = frozenset(key.lower() for key in keys)
         self.args_match: str | None = data.get("args_match")
+        self.cookie_credentials = data.get("cookie_credentials", False)
+        if not isinstance(self.cookie_credentials, bool) or (
+            self.cookie_credentials and (not self.args_match or "args_match_index" in data)
+        ):
+            raise ValueError("cookie_credentials requires a boolean and an unindexed args_match")
         self.args_exclude: str | None = data.get("args_exclude")
         self.boolean_option = (
             BooleanOptionSpec.parse(data["boolean_option"]) if "boolean_option" in data else None
@@ -1502,6 +1534,7 @@ class SemanticSpec:
 
     FIXED_KINDS = {
         "session_expiry",
+        "javascript_session_mutation",
         "conditional_database_write",
         "python_tls_verification",
         "python_http_verify_option",

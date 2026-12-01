@@ -274,6 +274,7 @@ class FileAST(BaseModel):
     python_yaml_extensions: list[str] = Field(default_factory=list)
     python_stored_reads: list[PythonStoredRead] = Field(default_factory=list)
     session_writes: list[SessionWrite] = Field(default_factory=list)
+    javascript_session_mutations: list[tuple[int, str]] = Field(default_factory=list)
     flask_routers: list[str] = Field(default_factory=list)
     flask_responses: list[FlaskResponse] = Field(default_factory=list)
     conditional_writes: list[ConditionalWrite] = Field(default_factory=list)
