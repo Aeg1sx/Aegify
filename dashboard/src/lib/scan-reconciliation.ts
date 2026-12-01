@@ -17,6 +17,34 @@ function chunks<T>(items: T[], size: number): T[][] {
   return result;
 }
 
+// Files with the same withheld rules can share one bounded database update.
+function* absenceScopes(health: ScanHealth) {
+  const publication = health.reportingScope;
+  const rules = publication?.withheldByFile ? publication.executedRules : health.evaluatedRules;
+  const sources = health.sourceIdentityVersion === 1 ? health.analyzedSources : undefined;
+  const groups = new Map<string, { repositoryId: string; paths: string[]; withheld?: Set<string> }>();
+  function add(repositoryId: string, path: string, filePath: string) {
+    const withheld = publication?.withheldByFile?.get(filePath);
+    const key = JSON.stringify([repositoryId, ...(withheld ? [...withheld].sort() : [])]);
+    const group = groups.get(key);
+    if (group) group.paths.push(path);
+    else groups.set(key, { repositoryId, paths: [path], withheld });
+  }
+  if (sources) {
+    for (const source of sources) add(source.repositoryId, source.modulePath, source.filePath);
+  } else {
+    // Unqualified reports only establish coverage for unqualified identities.
+    for (const path of health.analyzedFiles) add("", path, path);
+  }
+  for (const { repositoryId, paths, withheld } of groups.values()) {
+    const ruleBatches = chunks(withheld ? rules.filter((id) => !withheld.has(id)) : rules, 100);
+    for (const names of chunks(paths, 200)) {
+      const source = sources ? { modulePath: { in: names } } : { filePath: { in: names } };
+      for (const batch of ruleBatches) yield { repositoryId, ...source, ruleId: { in: batch } };
+    }
+  }
+}
+
 /** Publish absence and terminal status together, after every artifact was stored. */
 export async function finalizeScanImport(prisma: PrismaClient, imported: ImportedScan): Promise<void> {
   await prisma.$transaction((tx) => publishScanImport(tx, imported), { timeout: 30_000 });
@@ -37,49 +65,33 @@ export async function publishScanImport(tx: Prisma.TransactionClient, imported: 
       await tx.finding.updateMany({ where: { ...previous, fingerprint: { in: fingerprints } }, data: { isCurrent: false } });
     }
     if (canReconcileScanAbsence(health, branch, defaultBranch)) {
-      if (health.sourceIdentityVersion === 1 && health.analyzedSources) {
-        const byRepository = new Map<string, Set<string>>();
-        for (const source of health.analyzedSources) {
-          const paths = byRepository.get(source.repositoryId) || new Set<string>();
-          paths.add(source.modulePath);
-          byRepository.set(source.repositoryId, paths);
-        }
-        for (const [repositoryId, modules] of byRepository) {
-          for (const paths of chunks([...modules], 200)) {
-            for (const rules of chunks(health.evaluatedRules, 100)) {
-              const scope = { repositoryId, modulePath: { in: paths }, ruleId: { in: rules } };
-              // Identity IDs also retire legacy occurrences whose modulePath
-              // column was empty before the scope migration.
-              while (true) {
-                const absent = await tx.findingIdentity.findMany({
-                  where: { projectId, ...scope, absentAt: null, lastSeenScanId: { not: scanId } },
-                  select: { id: true }, take: 200, orderBy: { id: "asc" },
-                });
-                if (!absent.length) break;
-                const ids = absent.map((row) => row.id);
-                await tx.findingIdentity.updateMany({ where: { projectId, id: { in: ids } }, data: { absentAt: new Date(), workflowRevision: { increment: 1 } } });
-                await tx.finding.updateMany({ where: { ...previous, identityId: { in: ids } }, data: { isCurrent: false } });
-              }
-              await tx.finding.updateMany({ where: { ...previous, ...scope }, data: { isCurrent: false } });
-            }
-          }
-        }
-      } else {
-        // Bound SQL parameter counts. Findings in excluded files or disabled
-        // rules remain current; their absence was never measured by this scan.
-        for (const files of chunks(health.analyzedFiles, 200)) {
-          for (const rules of chunks(health.evaluatedRules, 100)) {
-            // A legacy inventory has no repository namespace. It cannot prove
-            // absence for repository-qualified identities with the same path.
-            const scope = { repositoryId: "", ruleId: { in: rules }, filePath: { in: files } };
-            await tx.findingIdentity.updateMany({
-              where: { projectId, ...scope, absentAt: null, lastSeenScanId: { not: scanId } },
-              data: { absentAt: new Date(), workflowRevision: { increment: 1 } },
+      for (const scope of absenceScopes(health)) {
+        const unseen = { projectId, ...scope, absentAt: null, lastSeenScanId: { not: scanId } };
+        if ("modulePath" in scope) {
+          // Also retire legacy occurrences whose identity now has a logical module.
+          while (true) {
+            const absent = await tx.findingIdentity.findMany({
+              where: unseen, select: { id: true }, take: 200, orderBy: { id: "asc" },
             });
-            await tx.finding.updateMany({ where: { ...previous, ...scope }, data: { isCurrent: false } });
+            if (!absent.length) break;
+            const ids = absent.map((row) => row.id);
+            await tx.findingIdentity.updateMany({ where: { projectId, id: { in: ids } }, data: { absentAt: new Date(), workflowRevision: { increment: 1 } } });
+            await tx.finding.updateMany({ where: { ...previous, identityId: { in: ids } }, data: { isCurrent: false } });
           }
+        } else {
+          await tx.findingIdentity.updateMany({ where: unseen, data: { absentAt: new Date(), workflowRevision: { increment: 1 } } });
         }
+        await tx.finding.updateMany({ where: { ...previous, ...scope }, data: { isCurrent: false } });
       }
+    }
+  }
+  const messages = health.gaps.map((gap) => gap.code === "taint_limit" && gap.stage === "taint"
+    ? gap.message : `${gap.code}: ${gap.message} (${gap.affected_count})`);
+  if (health.status === "completed") {
+    if (health.reportingScope === null) {
+      messages.push("This report predates output filter coverage. Earlier findings stay open when this report omits them.");
+    } else if (health.reportingScope && health.reportingScope.executedRules.length > health.evaluatedRules.length) {
+      messages.push("Output filters withheld findings. Earlier findings stay open where the report has incomplete output.");
     }
   }
   await tx.scan.update({
@@ -88,11 +100,7 @@ export async function publishScanImport(tx: Prisma.TransactionClient, imported: 
       status: health.status,
       progressPhaseName: health.status,
       progressPercent: 1,
-      progressMessage: health.gaps.map((gap) =>
-        gap.code === "taint_limit" && gap.stage === "taint"
-          ? gap.message
-          : `${gap.code}: ${gap.message} (${gap.affected_count})`,
-      ).join("\n").slice(0, 4000),
+      progressMessage: messages.join("\n").slice(0, 4000),
     },
   });
   if (imported.audit) await tx.auditEvent.create({ data: {
