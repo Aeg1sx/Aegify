@@ -382,6 +382,19 @@ def test_unsafe_api_consumption_retains_broad_signal_as_advisory(tmp_path: Path)
     assert "AEG-API-010" in _advisory_ids(findings)
 
 
+def test_local_result_bookkeeping_is_not_an_external_api_response(tmp_path: Path):
+    findings = _scan_findings(
+        tmp_path,
+        RULES_DIR / "api-security" / "api_advanced.yml",
+        "def collect(executed):\n"
+        "    result = ScanResult(status=ScanStatus.RUNNING)\n"
+        "    result.reporting_scope.record(executed)\n"
+        "    return result\n",
+        "bookkeeping.py",
+    )
+    assert all(finding.rule_id != "AEG-API-010" for finding in findings)
+
+
 def test_unsafe_api_consumption_recognizes_response_validation(tmp_path: Path):
     rule_file = RULES_DIR / "api-security" / "api_advanced.yml"
     safe_ids = _scan_blocking_rule(

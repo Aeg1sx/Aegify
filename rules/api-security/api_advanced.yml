@@ -20,10 +20,6 @@ rules:
         args_match: "(http://|https://)"
         disposition: advisory
         description: "External API call whose response may be used unsafely"
-      - pattern: "(res\\.data|response\\.json|response\\.text|body|result)"
-        args_match: "(execute|query|exec|eval|innerHTML|write|render|run|system|popen|spawn|\\$\\()"
-        disposition: advisory
-        description: "API response data flowing into a security-sensitive sink"
       - pattern: "(axios|fetch|got|request|superagent|needle)\\s*\\("
         args_match: "(http|https)"
         missing_check: "(validate|sanitize|schema|joi|zod|yup|ajv|assert|check|verify|instanceof)"
@@ -56,7 +52,7 @@ rules:
       Implement circuit breakers to handle compromised or misbehaving upstream APIs. Use
       TLS certificate pinning for critical third-party integrations and set strict
       request timeouts.
-    message: "Unsafe API consumption: response from external API call at line {line} is used in security-sensitive operations without validation. Validate external data against a schema before use."
+    message: "Review handling of external API data at line {line}. Validate the response before passing its contents to a sensitive operation."
     references:
       - "https://owasp.org/API-Security/editions/2023/en/0xaa-unsafe-consumption-of-apis/"
       - "https://cwe.mitre.org/data/definitions/918.html"
