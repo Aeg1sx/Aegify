@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, useRef, useCallback, useMemo, use } from "react";
 import dynamic from "next/dynamic";
 import type { NodeObject } from "react-force-graph-2d";
@@ -92,6 +93,7 @@ export default function CallGraphPage({
 }
 
 function GraphWorkspace({ scanId }: { scanId: string }) {
+  const { locale, t } = useI18n();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const graphRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -306,52 +308,52 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
   const sinks = nodes.filter((node) => node.nodeType === "sink");
   return <div className="graph-workspace">
     <Link className="inline-flex min-h-11 items-center gap-2 text-sm text-primary" href={"/scans/" + scanId}>
-      <ArrowLeft aria-hidden className="size-4" /> Back to scan
+      <ArrowLeft aria-hidden className="size-4" /> {t("Back to scan")}
     </Link>
     <header className="graph-heading">
-      <div><h1 className="workbench-title">Call graph</h1>
+      <div><h1 className="workbench-title">{t("Call graph")}</h1>
         {scan?.repository && <p className="mt-2 break-all text-sm text-muted-foreground"><strong className="font-medium text-foreground">{scan.repository}</strong>{scan.branch && " · " + scan.branch}</p>}
       </div>
       {scan && <dl className="graph-totals">
-        <div><dt>Symbols</dt><dd>{totalNodes.toLocaleString()}</dd></div>
-        <div><dt>Recorded calls</dt><dd>{totalEdges.toLocaleString()}</dd></div>
+        <div><dt>{t("Symbols")}</dt><dd>{totalNodes.toLocaleString(locale)}</dd></div>
+        <div><dt>{t("Recorded calls")}</dt><dd>{totalEdges.toLocaleString(locale)}</dd></div>
       </dl>}
     </header>
     {scan && <div className="graph-view-bar">
-      <div role="group" aria-label="Graph view" className="graph-view-buttons">
+      <div role="group" aria-label={t("Graph view")} className="graph-view-buttons">
         {(["structure", "network"] as const).map((name) => <button type="button" key={name} aria-pressed={view === name}
-          onClick={() => setView(name)}>{name === "structure" ? "Structure & source" : "Network"}</button>)}
+          onClick={() => setView(name)}>{name === "structure" ? t("Structure & source") : t("Network")}</button>)}
       </div>
-      <label className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><span className="hidden sm:inline">Show</span>
-        <select aria-label="Graph scope" className="workbench-select min-h-11" value={graphMode} onChange={(event) => {
+      <label className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><span className="hidden sm:inline">{t("Show")}</span>
+        <select aria-label={t("Graph scope")} className="workbench-select min-h-11" value={graphMode} onChange={(event) => {
           setLoading(true); setGraphMode(event.target.value === "full" ? "full" : "summary");
-        }}><option value="summary">Summary</option><option value="full">Full graph</option></select>
+        }}><option value="summary">{t("Summary")}</option><option value="full">{t("Full graph")}</option></select>
       </label>
     </div>}
-    {error ? <p role="alert" className="py-5">{error}</p> : loading && !scan ?
-      <p role="status" className="flex items-center gap-2 py-5 text-sm text-muted-foreground"><Loader2 aria-hidden className="size-4 animate-spin" />Loading call graph…</p> :
+    {error ? <p role="alert" className="py-5">{t(error)}</p> : loading && !scan ?
+      <p role="status" className="flex items-center gap-2 py-5 text-sm text-muted-foreground"><Loader2 aria-hidden className="size-4 animate-spin" />{t("Loading call graph…")}</p> :
       <div aria-busy={loading}>
-        {loading && <p role="status" className="py-2 text-sm text-muted-foreground">Updating graph…</p>}
+        {loading && <p role="status" className="py-2 text-sm text-muted-foreground">{t("Updating graph…")}</p>}
         {!nodes.length ? <section className="border-t border-border py-5"><h2 className="font-semibold">
-          {totalNodes ? "No symbols in this summary" : "No call graph recorded"}</h2><p className="mt-2 text-sm text-muted-foreground">
-          {totalNodes ? "Choose Full graph to browse the scan’s other symbols." : "A scan report containing call graph data will show its symbols and calls here."}</p></section> :
+          {totalNodes ? t("No symbols in this summary") : t("No call graph recorded")}</h2><p className="mt-2 text-sm text-muted-foreground">
+          {totalNodes ? t("Choose Full graph to browse the scan’s other symbols.") : t("A scan report containing call graph data will show its symbols and calls here.")}</p></section> :
         view === "structure" ? <StructureExplorer scanId={scanId} nodes={nodes} edges={edges} selectedId={selected?.id} onSelect={choose} /> :
-        <section aria-label="Network" className="min-w-0">
+        <section aria-label={t("Network")} className="min-w-0">
           <div className="graph-network-tools">
-            <input aria-label="Search network symbols" placeholder="Find a symbol or file" className="workbench-select min-h-11" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <select aria-label="Filter network node types" className="workbench-select min-h-11" value={filterType} onChange={(event) => setFilterType(event.target.value)}>
-              <option value="">All types</option><option value="entry_point">Entry points</option><option value="sink">Sinks</option>
-              <option value="function">Functions</option><option value="method">Methods</option><option value="module">Modules</option>
+            <input aria-label={t("Search network symbols")} placeholder={t("Find a symbol or file")} className="workbench-select min-h-11" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <select aria-label={t("Filter network node types")} className="workbench-select min-h-11" value={filterType} onChange={(event) => setFilterType(event.target.value)}>
+              <option value="">{t("All types")}</option><option value="entry_point">{t("Entry points")}</option><option value="sink">{t("Sinks")}</option>
+              <option value="function">{t("Functions")}</option><option value="method">{t("Methods")}</option><option value="module">{t("Modules")}</option>
             </select>
-            <div role="group" aria-label="Network zoom" className="graph-zoom">
-              <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoom(1 / 1.5)}><ZoomOut aria-hidden /></button>
-              <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(1.5)}><ZoomIn aria-hidden /></button>
-              <button type="button" aria-label="Fit graph" title="Fit graph" onClick={() => { autoFitRef.current = false; graphRef.current?.zoomToFit(200, 40); }}><Maximize2 aria-hidden /></button>
+            <div role="group" aria-label={t("Network zoom")} className="graph-zoom">
+              <button type="button" aria-label={t("Zoom out")} title={t("Zoom out")} onClick={() => zoom(1 / 1.5)}><ZoomOut aria-hidden /></button>
+              <button type="button" aria-label={t("Zoom in")} title={t("Zoom in")} onClick={() => zoom(1.5)}><ZoomIn aria-hidden /></button>
+              <button type="button" aria-label={t("Fit graph")} title={t("Fit graph")} onClick={() => { autoFitRef.current = false; graphRef.current?.zoomToFit(200, 40); }}><Maximize2 aria-hidden /></button>
             </div>
           </div>
           <div className="graph-network-layout">
             <div className="min-w-0">
-              <div ref={containerRef} className="graph-canvas" aria-label="Network diagram">
+              <div ref={containerRef} className="graph-canvas" aria-label={t("Network diagram")}>
                 {graphData.nodes.length ? <ForceGraph2D
                   ref={graphRef}
                   width={dimensions.width}
@@ -397,26 +399,26 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
                   onEngineStop={() => {
                     if (autoFitRef.current) { graphRef.current?.zoomToFit(200, 40); autoFitRef.current = false; }
                   }}
-                /> : <p className="p-5 text-sm text-muted-foreground">No symbols match these filters.</p>}
+                /> : <p className="p-5 text-sm text-muted-foreground">{t("No symbols match these filters.")}</p>}
               </div>
-              <p className="mt-2 text-xs text-muted-foreground" role="status">{graphData.nodes.length.toLocaleString()} of {totalNodes.toLocaleString()} symbols · {graphData.links.length.toLocaleString()} of {totalEdges.toLocaleString()} calls</p>
-              <ul aria-label="Network legend" className="graph-legend">
-                {Object.entries(NODE_COLORS).map(([type, color]) => <li key={type}><i aria-hidden style={{ backgroundColor: color, borderRadius: type === "module" ? "1px" : "50%" }} />{type.replace("_", " ")}</li>)}
-                <li><i aria-hidden className="rounded-full border-2 border-current" />Finding in file</li>
-                <li><i aria-hidden className="rounded-full border border-dashed border-current" />Selected</li>
+              <p className="mt-2 text-xs text-muted-foreground" role="status">{t("{shown} of {total} symbols · {calls} of {allCalls} calls", {shown: graphData.nodes.length.toLocaleString(locale), total: totalNodes.toLocaleString(locale), calls: graphData.links.length.toLocaleString(locale), allCalls: totalEdges.toLocaleString(locale)})}</p>
+              <ul aria-label={t("Network legend")} className="graph-legend">
+                {Object.entries(NODE_COLORS).map(([type, color]) => <li key={type}><i aria-hidden style={{ backgroundColor: color, borderRadius: type === "module" ? "1px" : "50%" }} />{t(type.replace("_", " "))}</li>)}
+                <li><i aria-hidden className="rounded-full border-2 border-current" />{t("Finding in file")}</li>
+                <li><i aria-hidden className="rounded-full border border-dashed border-current" />{t("Selected")}</li>
               </ul>
             </div>
-            <aside className="graph-network-index" aria-label="Network symbols">
-              {selected && <section><h2>Selected symbol</h2><h3 className="mt-2 font-mono font-semibold [overflow-wrap:anywhere]" title={selected.qualifiedName}>{graphSymbolName(selected.qualifiedName)}</h3>
+            <aside className="graph-network-index" aria-label={t("Network symbols")}>
+              {selected && <section><h2>{t("Selected symbol")}</h2><h3 className="mt-2 font-mono font-semibold [overflow-wrap:anywhere]" title={selected.qualifiedName}>{graphSymbolName(selected.qualifiedName)}</h3>
                 <p className="my-2 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{selected.filePath}{selected.lineStart > 0 && ":" + selected.lineStart}</p>
-                {selected.hasFinding && selected.findingSeverity && <div className="flex items-center gap-2 text-xs text-muted-foreground">File finding <SeverityBadge severity={selected.findingSeverity} /></div>}
-                <button type="button" className="block min-h-11 text-sm text-primary underline underline-offset-4" onClick={() => { choose(selected.id); setView("structure"); }}>Open in source structure</button>
+                {selected.hasFinding && selected.findingSeverity && <div className="flex items-center gap-2 text-xs text-muted-foreground">{t("File finding")} <SeverityBadge severity={selected.findingSeverity} /></div>}
+                <button type="button" className="block min-h-11 text-sm text-primary underline underline-offset-4" onClick={() => { choose(selected.id); setView("structure"); }}>{t("Open in source structure")}</button>
               </section>}
               {[{ list: entries, label: "Entry points" }, { list: sinks, label: "Sinks" }].map(({ list, label }) => {
-                return list.length > 0 && <section key={label}><h2>{label} <span className="text-xs font-normal text-muted-foreground">{list.length}</span></h2>
+                return list.length > 0 && <section key={label}><h2>{t(label)} <span className="text-xs font-normal text-muted-foreground">{list.length}</span></h2>
                   <ul className="max-h-52 overflow-auto">{list.slice(0, 30).map((node) => <li key={node.id}><button type="button" className="graph-call-row font-mono" aria-pressed={selected?.id === node.id}
                     onClick={() => choose(node.id)}>{getShortName(node.qualifiedName)}</button></li>)}</ul>
-                  {list.length > 30 && <p className="text-xs text-muted-foreground">First 30 shown</p>}
+                  {list.length > 30 && <p className="text-xs text-muted-foreground">{t("First 30 shown")}</p>}
                 </section>;
               })}
             </aside>

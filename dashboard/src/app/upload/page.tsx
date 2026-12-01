@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/locale-provider";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, CircleAlert, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { uploadValidationError } from "@/lib/upload-validation";
 type Project = { id: string; name: string; accessRole: string };
 type ImportState =
   | { state: "importing"; filename: string }
-  | { state: "error"; filename: string; message: string; checkHistory: boolean }
+  | { state: "error"; filename: string; message: string; checkHistory: boolean; httpStatus?: number }
   | { state: "saved"; filename: string; receipt: Pick<ImportReceipt, "scanId" | "findingsCount" | "status" | "gatewayInventory"> };
 
 const scanStatus = { completed: "Completed", partial: "Partial coverage", failed: "Scan failed" };
@@ -26,6 +26,11 @@ const workspaceCommand = String.raw`aegify scan-workspace workspace.yml \
 const commandClass = "whitespace-pre-wrap rounded-sm bg-muted p-3 font-mono text-xs leading-5 [overflow-wrap:anywhere]";
 const uploadCommand = String.raw`aegify upload results.sarif \
   --dashboard-url https://your-dashboard.example`;
+
+function inlineMessage(template: string, values: Record<string, ReactNode>) {
+  return template.split(/(\{\w+\})/g).map((part, index) =>
+    <Fragment key={index}>{Object.hasOwn(values, part) ? values[part] : part}</Fragment>);
+}
 
 export default function UploadPage() {
   const { t } = useI18n();
@@ -59,8 +64,8 @@ export default function UploadPage() {
   async function importFile(file: File) {
     if (activeUpload.current) return;
     const filename = file.name;
-    function fail(message: string, checkHistory = false) {
-      setResult({ state: "error", filename, message, checkHistory });
+    function fail(message: string, checkHistory = false, httpStatus?: number) {
+      setResult({ state: "error", filename, message, checkHistory, httpStatus });
     }
     if (!project) return fail("Select a destination project, then choose the file again.");
     const validation = uploadValidationError(file, "sarif");
@@ -82,7 +87,7 @@ export default function UploadPage() {
       });
       const receipt = await response.json().catch(() => null);
       if (!response.ok && response.status < 500) {
-        return fail(typeof receipt?.error === "string" ? receipt.error : "The dashboard rejected this report (HTTP " + response.status + ").");
+        return typeof receipt?.error === "string" ? fail(receipt.error) : fail("The dashboard rejected this report (HTTP {status}).", false, response.status);
       }
       if (!response.ok || typeof receipt?.scanId !== "string" || !receipt.scanId ||
           !Number.isSafeInteger(receipt.findingsCount) || receipt.findingsCount < 0 ||
@@ -147,9 +152,9 @@ export default function UploadPage() {
             {result.state === "error" ? <div role="alert">
               <p className="flex items-center gap-2 font-semibold"><CircleAlert aria-hidden className="size-4 shrink-0 text-destructive" />{result.checkHistory ? t("Import status unknown") : t("Couldn’t import report")}</p>
               <p className="mt-1 font-mono text-xs [overflow-wrap:anywhere]">{result.filename}</p>
-              <p className="mt-2 text-muted-foreground">{result.message}</p>
+              <p className="mt-2 text-muted-foreground">{t(result.message, result.httpStatus === undefined ? undefined : {status: result.httpStatus})}</p>
               {result.checkHistory && <Link href="/scans" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{t("Open scan history")}</Link>}
-            </div> : result.state === "importing" ? <p role="status" className="[overflow-wrap:anywhere]">Importing <strong>{result.filename}</strong> into {project?.name}…</p> : <>
+            </div> : result.state === "importing" ? <p role="status" className="[overflow-wrap:anywhere]">{inlineMessage(t("Importing {filename} into {project}…"), {"{filename}": <strong>{result.filename}</strong>, "{project}": project?.name})}</p> : <>
               <div role="status">
                 <p className="flex items-center gap-2 font-semibold"><Check aria-hidden className="size-4 text-primary" />{t("Report imported")}</p>
                 <p className="mt-1 font-mono text-xs [overflow-wrap:anywhere]">{result.filename}</p>
@@ -158,7 +163,7 @@ export default function UploadPage() {
                   <dt className="text-muted-foreground">{t("Scan status")}</dt>
                   <dd className="flex items-center gap-1.5">
                     {result.receipt.status !== "completed" && <CircleAlert aria-hidden className={"size-3.5 shrink-0 " + (result.receipt.status === "partial" ? "text-[var(--severity-medium)]" : "text-destructive")} />}
-                    {scanStatus[result.receipt.status]}
+                    {t(scanStatus[result.receipt.status])}
                   </dd>
                   <dt className="text-muted-foreground">{t("Findings")}</dt><dd className="tabular-nums">{result.receipt.findingsCount}</dd>
                 </dl>
@@ -203,7 +208,7 @@ export default function UploadPage() {
                 <a href="https://github.com/Aeg1sx/Aegify/blob/main/scanner/examples/provider-workspace/workspace.yml" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">{t("View example manifest")}</a>
               </TabsContent>
             </Tabs>
-            <p className="mt-4 mb-2 text-sm text-muted-foreground">Set <code>AEGIFY_UPLOAD_TOKEN</code> to a project token, then use your dashboard URL.</p>
+            <p className="mt-4 mb-2 text-sm text-muted-foreground">{inlineMessage(t("Set {token} to a project token, then use your dashboard URL."), {"{token}": <code>AEGIFY_UPLOAD_TOKEN</code>})}</p>
             <pre className={commandClass}><code>{uploadCommand}</code></pre>
           </details>
         </aside>
