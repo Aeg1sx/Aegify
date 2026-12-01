@@ -238,11 +238,7 @@ class _Reviewer:
         safe_host = host if host and retained_host(host) else None
         coordinates = GatewayRouteCoordinates(
             upstream_host=safe_host,
-            host_status="unavailable"
-            if host is None
-            else "recorded"
-            if safe_host
-            else "withheld",
+            host_status="unavailable" if host is None else "recorded" if safe_host else "withheld",
         )
         spring = schema.startswith("spring.")
         patterns: Any

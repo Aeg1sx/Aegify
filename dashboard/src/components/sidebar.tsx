@@ -172,7 +172,10 @@ function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate }: {
       })}
     </nav>
     <LlmJobIndicator />
-    <div className="shrink-0 border-t border-sidebar-border p-3"><UserMenu /><LanguageSwitcher /><ThemeToggle /></div>
+    <div className="shrink-0 border-t border-sidebar-border p-3">
+      <UserMenu /><LanguageSwitcher /><ThemeToggle />
+      <p className="px-3 text-xs text-sidebar-foreground/70">v0.3.0-beta.1</p>
+    </div>
   </>;
 }
 
