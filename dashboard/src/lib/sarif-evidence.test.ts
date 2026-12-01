@@ -205,6 +205,30 @@ test("imports a SARIF context region without moving the reported finding", () =>
   assert.deepEqual(normalizeSourceSnippet({ region: { startLine: 12, snippet: { text: "reported" } }, contextRegion: { startLine: 15, snippet: { text: "wrong context" } } }), { codeSnippet: "reported", snippetStartLine: 12 });
 });
 
+test("output coverage verifies rule and file scopes before granting absence", () => {
+  const run = { analysisScope: "repository", evaluatedRules: ["OTHER"], analyzedFiles: ["a.py", "b.py"] };
+  const done = { executionSuccessful: true };
+  const pair = { ruleId: "DEMO", filePath: "a.py" };
+  const good = { version: 1, executedRules: ["DEMO", "OTHER"], withheld: [pair] };
+  const health = scanHealthForRun({ ...run, reportingScope: good }, done);
+  assert.equal(health.status, "completed");
+  assert.deepEqual(health.reportingScope?.withheldByFile?.get("a.py"), new Set(["DEMO"]));
+  assert.equal(scanCoverageForRun(health, run).rules, 2);
+  for (const invalid of [
+    { ...good, version: 2 }, { ...good, executedRules: ["DEMO"] }, { ...good, executedRules: ["OTHER", "DEMO", "OTHER"] },
+    { ...good, withheld: [] }, { ...good, withheld: [pair, pair] }, { ...good, withheld: [{ ...pair, filePath: "c.py" }] },
+    { ...good, withheld: [{ ...pair, ruleId: "OTHER" }] }, { ...good, withheld: Array(4097).fill(pair) },
+  ]) {
+    const bad = scanHealthForRun({ ...run, reportingScope: invalid }, done);
+    assert.equal(bad.status, "partial");
+    assert.equal(canReconcileScanAbsence(bad, "main", "main"), false);
+    assert.ok(bad.gaps.some((gap) => gap.code === "invalid_reporting_scope"));
+  }
+  const historic = scanHealthForRun({ ...run, evidenceContractVersion: 1 }, done, { name: "Aegify" });
+  assert.equal(historic.status, "completed");
+  assert.equal(canReconcileScanAbsence(historic, "main", "main"), false);
+});
+
 test("logical coverage requires a canonical one-to-one source inventory", () => {
   const source = { repositoryId: "api", modulePath: "src/app.py", filePath: "/runner/checkout/src/app.py" };
   const properties = { analysisStatus: "completed", analysisScope: "repository", evaluatedRules: ["AEG-ONE"], analyzedFiles: [source.filePath],

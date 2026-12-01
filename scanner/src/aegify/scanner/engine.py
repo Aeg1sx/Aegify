@@ -12,6 +12,7 @@ from bisect import bisect_left
 from collections import Counter
 from collections.abc import Collection
 from concurrent.futures import ProcessPoolExecutor
+from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -30,6 +31,7 @@ from aegify.models import (
     Finding,
     FindingDisposition,
     Language,
+    ReportingScope,
     RepositorySourceCoverage,
     RuntimeObservation,
     ScanProgress,
@@ -154,7 +156,7 @@ class ScanEngine:
             self.registry = get_registry()
 
     def _new_result(self) -> ScanResult:
-        result = ScanResult(status=ScanStatus.RUNNING)
+        result = ScanResult(status=ScanStatus.RUNNING, reporting_scope=ReportingScope())
         if self._custom_rules_incomplete:
             result.add_gap(
                 "custom_rule_load_failed",
@@ -924,6 +926,7 @@ class ScanEngine:
         total_rules = len(enabled_rules)
         skipped_rules = 0
         max_per_rule = self.config.scan.max_findings_per_rule
+        analyzed_paths = set(result.analyzed_files)
         for idx, rule in enumerate(enabled_rules):
             rule_started = time.monotonic()
             logger.debug(
@@ -979,7 +982,12 @@ class ScanEngine:
                     "Findings omitted by the per-rule output limit",
                     len(findings) - max_per_rule,
                 )
-                findings = sorted(findings, key=self._finding_priority)[:max_per_rule]
+                findings = sorted(findings, key=self._finding_priority)
+                if result.reporting_scope is not None:
+                    executed = set(result.evaluated_rules)
+                    for omitted in islice(findings, max_per_rule, None):
+                        result.reporting_scope.record(omitted, executed, analyzed_paths)
+                findings = findings[:max_per_rule]
             all_findings.extend(findings)
         logger.info(
             "Phase 6: Completed %d rules, %d skipped, %d raw findings",
@@ -2056,18 +2064,21 @@ class ScanEngine:
         threshold_order = SEVERITY_ORDER.get(severity_threshold, 2)
         min_confidence = 0.3  # Low confidence findings are likely false positives
         max_per_file = self.config.scan.max_findings_per_file
+        reporting = scan_result.reporting_scope if scan_result is not None else None
+        executed = set(scan_result.evaluated_rules) if scan_result is not None else set()
+        files = set(scan_result.analyzed_files) if scan_result is not None else set()
 
         filtered: list[Finding] = []
         for f in findings:
-            if SEVERITY_ORDER.get(f.severity, 99) > threshold_order:
-                continue
-            if f.confidence < min_confidence:
-                continue
-            # Skip findings from generated/build files (safety net)
-            if any(pat in f.file_path for pat in self._GENERATED_FILE_PATTERNS):
-                continue
-            # Skip findings with empty taint source (sink matched but no confirmed input)
-            if "from '' (line )" in f.message or "from '' (line)" in f.message:
+            if (
+                SEVERITY_ORDER.get(f.severity, 99) > threshold_order
+                or f.confidence < min_confidence
+                or any(pat in f.file_path for pat in self._GENERATED_FILE_PATTERNS)
+                or "from '' (line )" in f.message
+                or "from '' (line)" in f.message
+            ):
+                if reporting is not None:
+                    reporting.record(f, executed, files)
                 continue
             filtered.append(f)
 
@@ -2104,6 +2115,8 @@ class ScanEngine:
                 if file_counts[f.file_path] < max_per_file:
                     capped.append(f)
                     file_counts[f.file_path] += 1
+                elif reporting is not None:
+                    reporting.record(f, executed, files)
             if scan_result is not None and len(capped) < len(deduped):
                 scan_result.add_gap(
                     "file_finding_limit",

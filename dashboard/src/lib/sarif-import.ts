@@ -171,6 +171,7 @@ interface SARIFReport {
       driver: {
         name: string;
         version: string;
+        informationUri?: string;
         rules?: SARIFRule[];
       };
     };
@@ -193,6 +194,7 @@ interface SARIFReport {
       analysisScope?: unknown;
       evaluatedRules?: unknown;
       analyzedFiles?: unknown;
+      reportingScope?: unknown;
       sourceIdentityVersion?: unknown;
       analyzedSources?: unknown;
       repositoryCoverage?: unknown;
@@ -333,7 +335,7 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
   if (repository.length > 2048 || branch.length > 255 || commitSha.length > 128) throw new SarifValidationError("Scan metadata exceeds the size limit.");
   const run = sarif.runs[0];
   const invocation = run.invocations?.[0];
-  const parsedHealth = scanHealthForRun(run.properties, run.invocations);
+  const parsedHealth = scanHealthForRun(run.properties, run.invocations, run.tool.driver);
   return writeTransaction(db, async (tx) => {
     await context.authorize(tx);
     // Identity migration can append diagnostics on each publication attempt.

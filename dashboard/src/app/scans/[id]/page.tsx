@@ -267,6 +267,11 @@ function ScanRecord({ id }: { id: string }) {
           </div>
         </div>
       )}
+      {scan.status === "completed" && scan.progressMessage && (
+        <p className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          {scan.progressMessage}
+        </p>
+      )}
       {scan.hasSourceJob && <ScanJobPanel scanId={id} onFinished={refresh} />}
       {scan.repositoryCoverage && scan.repositoryCoverage.length > 0 && (
         <RepositoryCoveragePanel scanId={id} rows={scan.repositoryCoverage} />

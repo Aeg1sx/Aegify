@@ -14,6 +14,8 @@ export interface EvidenceProvenancePayload {
 }
 
 interface RunProperties {
+  evidenceContractVersion?: unknown;
+  reportingScope?: unknown;
   workspaceSnapshot?: unknown;
   analysisStatus?: unknown;
   analysisGaps?: unknown;
@@ -37,6 +39,8 @@ export interface ScanHealth {
   gaps: Array<{ code: string; stage: string; message: string; affected_count: number }>;
   evaluatedRules: string[];
   analyzedFiles: string[];
+  // null identifies an older Aegify report whose output filters are unknown.
+  reportingScope?: { executedRules: string[]; withheldByFile: Map<string, Set<string>> | null } | null;
   sourceIdentityVersion?: 1;
   analyzedSources?: Array<{ repositoryId: string; modulePath: string; filePath: string }>;
   repositoryCoverage?: Array<{ repositoryId: string; analyzedFiles: number; discoveryErrors: number }>;
@@ -55,6 +59,36 @@ const diagnosticLimit = 100;
 const diagnosticKeyLimit = 1_024;
 const workspaceRepositoryLimit = 4_096;
 const maxInt = 2_147_483_647;
+
+function ruleInventory(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > 10_000 ||
+      !value.every((id) => typeof id === "string" && /^[A-Z][A-Z0-9-]{1,127}$/.test(id))) return undefined;
+  return [...new Set<string>(value)].sort();
+}
+
+function verifiedReportingScope(value: unknown, completeRules: string[], analyzedPaths: Set<string>) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const { version, executedRules: raw, withheld } = value as Record<string, unknown>;
+  const executedRules = ruleInventory(raw);
+  if (version !== 1 || !executedRules || !Array.isArray(raw) || executedRules.length !== raw.length) return undefined;
+  const executed = new Set(executedRules);
+  if (!completeRules.every((rule) => executed.has(rule))) return undefined;
+  if (withheld === null) return { executedRules, withheldByFile: null };
+  if (!Array.isArray(withheld) || withheld.length > 4096) return undefined;
+  const complete = new Set(completeRules);
+  const incomplete = new Set<string>();
+  const withheldByFile = new Map<string, Set<string>>();
+  for (const pair of withheld) {
+    if (!pair || typeof pair !== "object" || !executed.has(pair.ruleId) || complete.has(pair.ruleId) ||
+        !analyzedPaths.has(pair.filePath)) return undefined;
+    const rules = withheldByFile.get(pair.filePath) ?? new Set<string>();
+    if (rules.has(pair.ruleId)) return undefined;
+    rules.add(pair.ruleId);
+    withheldByFile.set(pair.filePath, rules);
+    incomplete.add(pair.ruleId);
+  }
+  return complete.size + incomplete.size === executed.size ? { executedRules, withheldByFile } : undefined;
+}
 
 type Gap = ScanHealth["gaps"][number];
 
@@ -207,7 +241,7 @@ export function scanCoverageForRun(health: ScanHealth, run?: RunProperties,
   return {
     scope: health.scope,
     files: inventory(run?.analyzedFiles, health.analyzedFiles),
-    rules: inventory(run?.evaluatedRules, health.evaluatedRules),
+    rules: health.reportingScope?.executedRules.length ?? inventory(run?.evaluatedRules, health.evaluatedRules),
     gaps: receipt.overflow !== null && (health.gaps.length || receipt.recorded) ? health.gaps.length + receipt.overflow : null,
   };
 }
@@ -215,6 +249,7 @@ export function scanCoverageForRun(health: ScanHealth, run?: RunProperties,
 export function scanHealthForRun(
   runProperties?: RunProperties,
   invocation?: ScanInvocation | ScanInvocation[],
+  driver?: { name?: string; informationUri?: string },
 ): ScanHealth {
   const invocations = Array.isArray(invocation) ? invocation : invocation ? [invocation] : [];
   const reports = [runProperties, ...invocations.map((item) => item?.properties)];
@@ -233,13 +268,23 @@ export function scanHealthForRun(
     }
   }
   const rules = runProperties?.evaluatedRules;
-  const evaluatedRules = Array.isArray(rules) && rules.length <= 10_000 && rules.every((rule) => typeof rule === "string" && /^[A-Z][A-Z0-9-]{1,127}$/.test(rule))
-    ? [...new Set(rules as string[])].sort() : [];
+  const evaluatedRules = ruleInventory(rules) ?? [];
   const files = runProperties?.analyzedFiles;
   const analyzedFiles = Array.isArray(files) && files.length <= 100_000 && files.every((file) => typeof file === "string" && file.length > 0 && file.length <= 4096 && !/[\x00-\x1f]/.test(file))
     ? [...new Set(files as string[])].sort() : [];
   const rawSources = runProperties?.analyzedSources;
   const analyzedPaths = new Set(analyzedFiles);
+  let reportingScope: ScanHealth["reportingScope"];
+  if (runProperties?.reportingScope !== undefined) {
+    if (Array.isArray(rules) && rules.length === evaluatedRules.length && Array.isArray(files) && files.length === analyzedFiles.length) {
+      reportingScope = verifiedReportingScope(runProperties.reportingScope, evaluatedRules, analyzedPaths);
+    }
+    if (!reportingScope) gaps.push({ code: "invalid_reporting_scope", stage: "import",
+      message: "Output filter coverage does not match the rule and file inventories", affected_count: 1 });
+  } else if (driver?.name === "Aegify" && (runProperties?.evidenceContractVersion !== undefined ||
+      driver.informationUri === "https://github.com/Aeg1sx/Aegify")) {
+    reportingScope = null;
+  }
   const identityVersion = runProperties?.sourceIdentityVersion;
   let analyzedSources: ScanHealth["analyzedSources"];
   if (identityVersion !== undefined || rawSources !== undefined) {
@@ -285,6 +330,7 @@ export function scanHealthForRun(
     status,
     scope: scope === "repository" || scope === "workspace" || scope === "files" ? scope : "unknown",
     gaps, evaluatedRules, analyzedFiles,
+    ...(reportingScope !== undefined ? { reportingScope } : {}),
     producerDiagnostics: { overflow, recorded },
     ...(analyzedSources ? { sourceIdentityVersion: 1 as const, analyzedSources } : {}),
     ...(repositoryCoverage ? { repositoryCoverage } : {}),
@@ -295,7 +341,9 @@ export function scanHealthForRun(
 export function canReconcileScanAbsence(health: ScanHealth, branch: string, defaultBranch: string): boolean {
   return health.status === "completed" && health.gaps.length === 0
     && (health.scope === "repository" || health.scope === "workspace")
-    && health.evaluatedRules.length > 0 && health.analyzedFiles.length > 0
+    && health.reportingScope !== null
+    && (health.reportingScope?.withheldByFile ? health.reportingScope.executedRules : health.evaluatedRules).length > 0
+    && health.analyzedFiles.length > 0
     && branch.length > 0 && branch === defaultBranch;
 }
 

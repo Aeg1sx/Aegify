@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 
 from aegify.cli import _scan_exit_code, app
 from aegify.config import AegifyConfig
-from aegify.models import Finding, Language, ScanResult, ScanStatus, Severity
+from aegify.models import Finding, Language, ReportingScope, ScanResult, ScanStatus, Severity
 from aegify.reporter.github import GitHubReporter, generate_pr_comment
 from aegify.reporter.sarif import SARIFReporter
 from aegify.scanner.engine import ScanEngine
@@ -150,6 +150,103 @@ def test_output_limits_preserve_omission_count_and_zero_disables_limit(
         assert len(result.findings) == 5
         assert not result.analysis_gaps
     assert result.evaluated_rules == ["AEG-DEMO"]
+    props = SARIFReporter().generate(result)["runs"][0]["properties"]
+    assert props["evaluatedRules"] == ([] if code else ["AEG-DEMO"])
+    assert props["reportingScope"] == {
+        "version": 1,
+        "executedRules": ["AEG-DEMO"],
+        "withheld": [{"ruleId": "AEG-DEMO", "filePath": str(source)}] if code else [],
+    }
+
+
+def test_publication_filters_preserve_rule_and_file_across_reporting_passes(tmp_path: Path):
+    engine = ScanEngine()
+    first, second = (tmp_path / name for name in ("client.py", "second.py"))
+    generated = tmp_path / "sdk.generated.py"
+    low = _finding(first, 1)
+    uncertain = _finding(second, 5).model_copy(update={"confidence": 0.1})
+    empty = _finding(second, 2).model_copy(update={"message": "from '' (line )"})
+    generated_finding = _finding(generated, 3).model_copy(update={"rule_id": "AEG-OTHER"})
+    kept = _finding(first, 4).model_copy(update={"severity": Severity.HIGH})
+    scan = ScanResult(
+        evaluated_rules=["AEG-OTHER", "AEG-DEMO", "AEG-CLEAN", "AEG-DEMO"],
+        analyzed_files=[str(first), str(second), str(generated)],
+        reporting_scope=ReportingScope(),
+    )
+    assert engine._filter_findings([low, kept], Severity.HIGH, scan_result=scan) == [kept]
+    assert engine._filter_findings(
+        [empty, generated_finding, uncertain, kept, kept], Severity.LOW, scan_result=scan
+    ) == [kept]
+    restored = ScanResult.model_validate_json(scan.model_dump_json())
+    run = SARIFReporter().generate(restored)["runs"][0]
+    assert scan.status == ScanStatus.COMPLETED
+    assert set(scan.evaluated_rules) == {"AEG-DEMO", "AEG-CLEAN", "AEG-OTHER"}
+    assert run["properties"]["evaluatedRules"] == ["AEG-CLEAN"]
+    assert run["properties"]["reportingScope"] == {
+        "version": 1,
+        "executedRules": ["AEG-CLEAN", "AEG-DEMO", "AEG-OTHER"],
+        "withheld": [
+            {"ruleId": "AEG-DEMO", "filePath": str(first)},
+            {"ruleId": "AEG-DEMO", "filePath": str(second)},
+            {"ruleId": "AEG-OTHER", "filePath": str(generated)},
+        ],
+    }
+    assert "reportingScope" not in run["invocations"][0]["properties"]
+
+
+def test_publication_overflow_preserves_later_rules_and_counts_unique_pairs():
+    limit = ReportingScope.PAIR_LIMIT
+    files = [f"source-{index}.py" for index in range(limit)]
+    scan = ScanResult(
+        evaluated_rules=["AEG-DEMO", "AEG-OVER", "AEG-LAST", "AEG-CLEAN"],
+        analyzed_files=files,
+        reporting_scope=ReportingScope(),
+    )
+    template = _finding(Path(files[0]), 1)
+    engine = ScanEngine()
+    candidates = [template.model_copy(update={"file_path": path}) for path in files]
+    engine._filter_findings(candidates + [template], Severity.CRITICAL, scan_result=scan)
+    props = SARIFReporter().generate(scan)["runs"][0]["properties"]
+    assert len(props["reportingScope"]["withheld"]) == limit
+    for rule in ("AEG-OVER", "AEG-LAST"):
+        engine._filter_findings(
+            [template.model_copy(update={"rule_id": rule})], Severity.CRITICAL, scan_result=scan
+        )
+    props = SARIFReporter().generate(scan)["runs"][0]["properties"]
+    assert props["reportingScope"] == {
+        "version": 1,
+        "executedRules": sorted(scan.evaluated_rules),
+        "withheld": None,
+    }
+    assert props["evaluatedRules"] == ["AEG-CLEAN"]
+    assert scan.reporting_scope.withheld is None
+
+
+def test_publication_scope_never_exports_unknown_paths_or_rules():
+    engine = ScanEngine()
+    unknown = _finding(Path("outside-inventory.py"), 1)
+    scan = ScanResult(
+        evaluated_rules=["AEG-CLEAN", unknown.rule_id],
+        analyzed_files=["known.py"],
+        reporting_scope=ReportingScope(),
+    )
+    external = unknown.model_copy(update={"rule_id": "EXTERNAL-ONLY"})
+    engine._filter_findings([external], Severity.CRITICAL, scan_result=scan)
+    props = SARIFReporter().generate(scan)["runs"][0]["properties"]
+    assert props["evaluatedRules"] == scan.evaluated_rules
+    assert props["reportingScope"]["withheld"] == []
+    engine._filter_findings([unknown], Severity.CRITICAL, scan_result=scan)
+    props = SARIFReporter().generate(scan)["runs"][0]["properties"]
+    assert props["evaluatedRules"] == ["AEG-CLEAN"]
+    assert props["reportingScope"] == {
+        "version": 1,
+        "executedRules": scan.evaluated_rules,
+        "withheld": None,
+    }
+    old = ScanResult.model_validate(scan.model_dump(exclude={"reporting_scope"}))
+    props = SARIFReporter().generate(old)["runs"][0]["properties"]
+    assert props["evaluatedRules"] == []
+    assert props["reportingScope"]["withheld"] is None
 
 
 def test_empty_or_unsupported_source_is_not_a_clean_scan(tmp_path: Path) -> None:

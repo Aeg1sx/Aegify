@@ -157,6 +157,23 @@ only for observations and identities without a repository ID. They cannot mark
 repository-qualified evidence absent or establish that an unknown new checkout
 is the same old scope.
 
+### Output filters
+
+Raising the severity threshold can hide a finding whose source is unchanged.
+New Aegify reports record the rules that ran and the file/rule pairs for which
+the scanner withheld candidates. When a pair is withheld, that scan keeps the
+pair's earlier findings current. A completed scan can still retire findings
+for the same rule in a different file with full output. Observed findings
+continue to update their own history.
+
+In SARIF, `reportingScope.executedRules` lists the executed rules.
+`evaluatedRules` contains only rules with complete output across the run, so
+older dashboard versions also preserve filtered findings. If the number of
+withheld file/rule pairs exceeds 4,096, `reportingScope.withheld` is null.
+The dashboard then uses the run-wide list of complete rules. Imports of older
+Aegify scanner reports can record new observations, but their output coverage
+is unknown and unobserved findings stay open.
+
 ## Team assignment and triage
 
 The identity holds the current workflow. A successful default-branch scan copies

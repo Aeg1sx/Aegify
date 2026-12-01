@@ -7,9 +7,16 @@ import re
 import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 
 class Severity(StrEnum):
@@ -1143,6 +1150,36 @@ class GatewayInventory(BaseModel):
     omitted_routes: int = 0
 
 
+class ReportingScope(BaseModel):
+    """Remember which executed rules lost candidates when producing a report."""
+
+    PAIR_LIMIT: ClassVar[int] = 4096
+    withheld_rules: set[str] = Field(default_factory=set)
+    withheld: set[tuple[str, str]] | None = Field(default_factory=set, max_length=PAIR_LIMIT)
+
+    @field_serializer("withheld_rules", when_used="json")
+    def _sorted_rules(self, value: set[str]) -> list[str]:
+        return sorted(value)
+
+    @field_serializer("withheld", when_used="json")
+    def _sorted_pairs(self, value: set[tuple[str, str]] | None) -> list[tuple[str, str]] | None:
+        return None if value is None else sorted(value)
+
+    def record(self, finding: Finding, executed: set[str], files: set[str]) -> None:
+        if finding.rule_id not in executed:
+            return  # An external rule cannot authorize closure of a scanner finding.
+        self.withheld_rules.add(finding.rule_id)
+        if self.withheld is None:
+            return
+        pair = (finding.rule_id, finding.file_path)
+        if finding.file_path not in files or (
+            len(self.withheld) >= self.PAIR_LIMIT and pair not in self.withheld
+        ):
+            self.withheld = None
+        else:
+            self.withheld.add(pair)
+
+
 class ScanResult(BaseModel):
     """Complete result of a security scan."""
 
@@ -1155,6 +1192,7 @@ class ScanResult(BaseModel):
     analysis_gaps: list[AnalysisGap] = Field(default_factory=list)
     analysis_scope: Literal["repository", "workspace", "files", "unknown"] = "unknown"
     evaluated_rules: list[str] = Field(default_factory=list)
+    reporting_scope: ReportingScope | None = None
     analyzed_files: list[str] = Field(default_factory=list)
     analyzed_sources: list[AnalyzedSource] = Field(default_factory=list)
     unsupported_languages: dict[str, int] = Field(default_factory=dict)

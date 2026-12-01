@@ -46,6 +46,7 @@ class SARIFReporter:
         """
         rules = self._build_rules(scan_result.findings)
         results = [self._build_result(f) for f in scan_result.findings]
+        complete_rules, reporting_scope = self._reporting_scope(scan_result)
         working_directory_uri = Path.cwd().as_uri()
         if not working_directory_uri.endswith("/"):
             working_directory_uri += "/"
@@ -84,7 +85,8 @@ class SARIFReporter:
             "analysisStatus": scan_result.status.value,
             "analysisGaps": [gap.model_dump() for gap in scan_result.analysis_gaps],
             "analysisScope": scan_result.analysis_scope,
-            "evaluatedRules": scan_result.evaluated_rules,
+            "evaluatedRules": complete_rules,
+            "reportingScope": reporting_scope,
             "analyzedFiles": scan_result.analyzed_files,
             "unsupportedLanguages": scan_result.unsupported_languages,
             "parseDiagnostics": [item.model_dump() for item in scan_result.parse_diagnostics],
@@ -240,6 +242,26 @@ class SARIFReporter:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         with open(output_path, "w") as f:
             json.dump(sarif, f, indent=2)
+
+    @staticmethod
+    def _reporting_scope(scan: ScanResult) -> tuple[list[str], dict[str, Any]]:
+        executed = set(scan.evaluated_rules)
+        scope = scan.reporting_scope
+        withheld: list[dict[str, str]] | None = None
+        # Older serialized ScanResults contain no record of their publication filters.
+        incomplete = set(executed) if scope is None else executed.intersection(scope.withheld_rules)
+        if scope is not None and scope.withheld is not None:
+            pairs = sorted((rule, path) for rule, path in scope.withheld if rule in executed)
+            affected = {rule for rule, _ in pairs}
+            incomplete.update(affected)
+            files = set(scan.analyzed_files)
+            if affected == incomplete and all(path in files for _, path in pairs):
+                withheld = [{"ruleId": rule, "filePath": path} for rule, path in pairs]
+        return sorted(executed - incomplete), {
+            "version": 1,
+            "executedRules": sorted(executed),
+            "withheld": withheld,
+        }
 
     def _build_rules(self, findings: list[Finding]) -> list[dict[str, Any]]:
         """Build the rules array from unique finding rules."""

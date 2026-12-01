@@ -392,6 +392,45 @@ test("imports carry identity management and expire a triage decision only once",
   }
 }));
 
+test("output filters retain hidden findings and allow a covered sibling to retire across checkout roots", async () => identityDatabase(async (db) => {
+  const project = await db.project.create({ data: { name: "Output filters", defaultBranch: "main" } });
+  const context = importContext(project.id);
+  const origins = ["accounts", "orders"];
+  const ids: string[] = [];
+  for (const repo of origins) {
+    const first = await importSarif(db, scopedReport({ repositoryId: repo, root: "/before/" + repo }), context);
+    const found = await db.finding.findFirstOrThrow({ where: { scanId: first.scanId } });
+    assert.ok(found.identityId);
+    ids.push(found.identityId);
+  }
+  const sources = origins.map((repo) => ({ repositoryId: repo, modulePath: "src/app.py", filePath: "/after/" + repo + "/src/app.py" }));
+  const base = scopedReport({ empty: true }).runs[0];
+  const props = { ...base.properties, evidenceContractVersion: 1, analysisScope: "workspace",
+    analyzedFiles: sources.map((source) => source.filePath), analyzedSources: sources };
+  const publish = (coverage: object) => importSarif(db, { version: "2.1.0", runs: [{ ...base, properties: { ...props, ...coverage } }] }, context);
+  const states = async () => Promise.all(ids.map(async (identityId) => [
+    !!(await db.findingIdentity.findUniqueOrThrow({ where: { id: identityId } })).absentAt,
+    await db.finding.count({ where: { identityId, isCurrent: true } }),
+  ]));
+  // A historic Aegify export could evaluate a rule and silently filter its findings.
+  const legacy = await publish({});
+  assert.equal(legacy.status, "completed");
+  assert.match((await db.scan.findUniqueOrThrow({ where: { id: legacy.scanId } })).progressMessage, /predates output filter coverage/);
+  assert.deepEqual(await states(), [[false, 1], [false, 1]]);
+  const publication = { version: 1, executedRules: ["DEMO"], withheld: [{ ruleId: "DEMO", filePath: sources[0].filePath }] };
+  // A rule cannot declare complete output and a withheld location in the same report.
+  assert.equal((await publish({ reportingScope: publication })).status, "partial");
+  assert.deepEqual(await states(), [[false, 1], [false, 1]]);
+  assert.equal((await publish({ evaluatedRules: [], reportingScope: { ...publication, withheld: null } })).status, "completed");
+  assert.deepEqual(await states(), [[false, 1], [false, 1]]);
+  const filtered = await publish({ evaluatedRules: [], reportingScope: publication });
+  assert.equal(filtered.status, "completed");
+  assert.match((await db.scan.findUniqueOrThrow({ where: { id: filtered.scanId } })).progressMessage, /Output filters withheld/);
+  assert.deepEqual(await states(), [[false, 1], [true, 0]]);
+  assert.equal((await publish({ reportingScope: { ...publication, withheld: [] } })).status, "completed");
+  assert.deepEqual(await states(), [[true, 0], [true, 0]]);
+}));
+
 test("incomplete workspace scans retain current findings until a covered default-branch scan completes", async () => identityDatabase(async (db) => {
   const project = await db.project.create({ data: { name: "Workspace discovery", defaultBranch: "main" } });
   const context = importContext(project.id);
