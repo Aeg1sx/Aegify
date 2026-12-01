@@ -181,6 +181,25 @@ def test_conditional_assignment_inside_try_does_not_cover_else():
     """)
 
 
+def test_scanning_a_deep_guard_preserves_tls_findings(tmp_path: Path):
+    guard = " or ".join(["enabled"] * 1300)
+    for name, verify in [("opt_out.py", False), ("verified.py", True)]:
+        (tmp_path / name).write_text(
+            "import requests\n\ndef check(enabled, url):\n"
+            f"    if {guard}:\n        return requests.get(url, verify={verify})\n"
+        )
+    config = AegifyConfig()
+    config.llm.enabled = False
+    config.storage.backend = "memory"
+    result = ScanEngine(config=config).scan_files(tmp_path, sorted(tmp_path.glob("*.py")))
+    assert result.status == "completed"
+    assert {
+        (Path(f.file_path).name, f.rule_id, f.line_start)
+        for f in result.findings
+        if f.cwe_id == 295
+    } == {("opt_out.py", "AEG-A02-005", 5), ("opt_out.py", "AEG-CRYPTO-003", 5)}
+
+
 def test_cli_engine_rule_ids_remediation_and_repository_shadowing(tmp_path: Path):
     path = tmp_path / "settings.py"
     path.write_text(
