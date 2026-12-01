@@ -38,6 +38,27 @@ class TestDetectLanguage:
         assert detect_language(Path("README.md")) is None
 
 
+@pytest.mark.parametrize(
+    ("name", "template"),
+    [
+        ("total.py", "def total(a):\n    return %s\n"),
+        ("total.jsx", "export function total(a) { return <span>{%s}</span>; }"),
+        ("total.tsx", "export function total(a: number) { return <span>{%s}</span>; }"),
+        ("Total.java", "class Total { int total(int a) { return %s; } }"),
+        ("total.go", "package check\nfunc total(a int) int { return %s }\n"),
+        ("total.rs", "fn total(a: i32) -> i32 { %s }"),
+        ("total.swift", "func total(_ a: Int) -> Int { return %s }"),
+        ("Total.kt", "fun total(a: Int): Int = %s"),
+    ],
+)
+def test_parse_long_expression_in_each_source_language(tmp_path, name, template):
+    path = tmp_path / name
+    path.write_text(template % " + ".join(["a"] * 1300))
+    parsed = ASTParser().parse_file(path)
+    assert parsed is not None and parsed.parse_error_count == 0
+    assert [function.name for function in parsed.functions] == ["total"]
+
+
 class TestASTParser:
     @pytest.fixture
     def parser(self):

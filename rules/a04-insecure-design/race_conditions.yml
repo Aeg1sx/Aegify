@@ -133,12 +133,16 @@ rules:
     languages: [python, javascript, typescript, java, ruby, php]
     cwe_id: 362
     owasp_category: "A04:2021-Insecure Design"
+    semantic:
+      kind: javascript_session_mutation
     patterns:
-      - multi_match:
+      - languages: [python, java, ruby, php]
+        multi_match:
           - "session\\[|req\\.session\\.|request\\.session\\.|Session|HttpSession"
           - "=\\s*(?!.*==)"
         context: "async|concurrent|parallel|thread|worker"
-      - sequence_match:
+      - languages: [python, java, ruby, php]
+        sequence_match:
           - "session\\.get|session\\[|getSession"
           - "session\\[.*\\]\\s*=|session\\.set|session\\.put|setAttribute"
         context: "async|await|thread|concurrent"

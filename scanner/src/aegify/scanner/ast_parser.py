@@ -5,9 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
+import stat
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
+from fnmatch import fnmatch
 from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
@@ -46,6 +49,7 @@ from aegify.scanner import (
     java_types,
     javascript_functions,
     javascript_regex,
+    javascript_session,
     python_buffers,
     python_code,
     python_deserialization,
@@ -141,6 +145,9 @@ def parser_fingerprint() -> str:
         ).hexdigest(),
         "javascript_regex": hashlib.sha256(
             Path(javascript_regex.__file__).read_bytes()
+        ).hexdigest(),
+        "javascript_session": hashlib.sha256(
+            Path(javascript_session.__file__).read_bytes()
         ).hexdigest(),
         "python_regex": hashlib.sha256(Path(python_regex.__file__).read_bytes()).hexdigest(),
         "python_redirect": hashlib.sha256(Path(python_redirect.__file__).read_bytes()).hexdigest(),
@@ -362,28 +369,34 @@ class ASTParser:
 
     @staticmethod
     def _bind_callers(ast: FileAST, functions: list[FunctionDef]) -> None:
-        for call in ast.calls:
-            candidates = [
-                function
-                for function in functions
-                if function.line_start <= call.line <= function.line_end
-                and (
-                    function.source_columns is None
-                    or (function.line_start, function.source_columns[0])
-                    <= (call.line, call.column)
-                    < (function.line_end, function.source_columns[1])
-                )
-            ]
-            if candidates:
-                caller = min(
-                    candidates,
-                    key=lambda item: (
-                        item.line_end - item.line_start,
-                        -item.line_start,
-                        -(item.source_columns or (0, 0))[0],
-                        (item.source_columns or (0, 0))[1],
-                    ),
-                )
+        # Stable sorting preserves the original tie break for identical ranges.
+        definitions = sorted(functions, key=lambda fn: fn.line_start)
+        active: list[FunctionDef] = []
+        index = 0
+        for call in sorted(ast.calls, key=lambda call: call.line):
+            while index < len(definitions) and definitions[index].line_start <= call.line:
+                active.append(definitions[index])
+                index += 1
+            active = [fn for fn in active if fn.line_end >= call.line]
+            candidates = (
+                fn
+                for fn in active
+                if fn.source_columns is None
+                or (fn.line_start, fn.source_columns[0])
+                <= (call.line, call.column)
+                < (fn.line_end, fn.source_columns[1])
+            )
+            caller = min(
+                candidates,
+                default=None,
+                key=lambda fn: (
+                    fn.line_end - fn.line_start,
+                    -fn.line_start,
+                    -(fn.source_columns or (0, 0))[0],
+                    (fn.source_columns or (0, 0))[1],
+                ),
+            )
+            if caller is not None:
                 call.caller_symbol_id = caller.symbol_id
                 if caller.source_columns is not None:
                     call.in_function = caller.qualified_name
@@ -451,32 +464,63 @@ class ASTParser:
         *,
         include_unsupported: bool = False,
         include_path: Callable[[Path], bool] | None = None,
+        on_error: Callable[[OSError], None] | None = None,
+        repository_roots: Collection[Path] = (),
     ) -> list[Path]:
-        """Collect all parseable files, respecting exclusions."""
+        """Collect regular source candidates and report failures within the requested scope."""
         files: list[Path] = []
-        for path in directory.rglob("*"):
-            if not path.is_file():
-                continue
-            if (
-                detect_language(path) is None
-                and not (
-                    include_unsupported and path.suffix.lower() in UNSUPPORTED_SOURCE_EXTENSIONS
-                )
-                and not (include_path and include_path(path))
-            ):
-                continue
-            rel = str(path.relative_to(directory))
-            if any(self._matches_pattern(rel, pat) for pat in exclude):
-                continue
-            files.append(path)
+        # fnmatch's final wildcard also matches slashes. Once it matches a directory
+        # prefix ending in "/", every possible suffix under that prefix is excluded.
+        tree_patterns = [pattern for pattern in exclude if pattern.endswith("*")]
+        if any(fnmatch("", pattern) for pattern in tree_patterns):
+            return files
+
+        def excluded_tree(rel: str) -> bool:
+            prefix = rel + "/"
+            return any(fnmatch(prefix, pattern) for pattern in tree_patterns)
+
+        def candidate(path: Path) -> bool:
+            return (
+                detect_language(path) is not None
+                or (include_unsupported and path.suffix.lower() in UNSUPPORTED_SOURCE_EXTENSIONS)
+                or bool(include_path and include_path(path))
+            )
+
+        pending = [directory]
+        while pending:
+            parent = pending.pop()
+            relative_parent = parent.relative_to(directory)
+            try:
+                with os.scandir(parent) as entries:
+                    for entry in entries:
+                        rel = (relative_parent / entry.name).as_posix()
+                        path = parent / entry.name
+                        # A nested manifest root is enumerated under its own repository ID.
+                        if path in repository_roots:
+                            continue
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                if not excluded_tree(rel) and not entry.is_junction():
+                                    pending.append(path)
+                                continue
+                            if not candidate(path) or any(
+                                fnmatch(rel, pattern) for pattern in exclude
+                            ):
+                                continue
+                            mode = entry.stat(follow_symlinks=False).st_mode
+                            if stat.S_ISREG(mode) or stat.S_ISLNK(mode):
+                                files.append(path)
+                        except OSError as error:
+                            # An unclassified entry can be a directory with an arbitrary name.
+                            if on_error and (
+                                not excluded_tree(rel)
+                                or (candidate(path) and not any(fnmatch(rel, p) for p in exclude))
+                            ):
+                                on_error(error)
+            except OSError as error:
+                if on_error:
+                    on_error(error)
         return sorted(files)
-
-    @staticmethod
-    def _matches_pattern(path: str, pattern: str) -> bool:
-        """Simple glob-like pattern matching."""
-        from fnmatch import fnmatch
-
-        return fnmatch(path, pattern)
 
 
 # --- Language-specific extractors ---
@@ -492,12 +536,14 @@ class _BaseExtractor:
         return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
 
     def _find_nodes(self, node: Node, type_name: str) -> list[Node]:
-        """Recursively find all nodes of a given type."""
+        """Find named syntax nodes in source order, including the subtree root."""
         results: list[Node] = []
-        if node.type == type_name:
-            results.append(node)
-        for child in node.children:
-            results.extend(self._find_nodes(child, type_name))
+        pending = [node]
+        while pending:
+            current = pending.pop()
+            if current.type == type_name:
+                results.append(current)
+            pending.extend(reversed(current.named_children))
         return results
 
     def _find_enclosing_function(
@@ -919,6 +965,7 @@ class _JavaScriptExtractor(_BaseExtractor):
             imports=imports,
             calls=calls,
             session_expiry=session_expiry.javascript_settings(root, source),
+            javascript_session_mutations=javascript_session.concurrent_writes(root, source),
         )
 
     def _extract_imports(self, root: Node, source: bytes, imports: list[ImportInfo]) -> None:

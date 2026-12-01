@@ -449,7 +449,7 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     assert.equal((await call(`/api/scans/${queued.scanId}/job`)).job.status, "cancelled");
     const retry = await call(`/api/scans/${queued.scanId}/job`, { method: "POST", body: { action: "retry" }, status: 202 });
     assert.notEqual(retry.scanId, queued.scanId);
-    if (verifyBrowser) await verifyBrowser({ origin, cookies, projectId: a.id, gatewayScanId: uploaded.scanId, reportPath, queuedScanId: retry.scanId, aiFindingId: aiFinding.id, workflowFindingId: regression.id, historicalFindingId: originalIdentityFinding.id, reviewJobId: queuedReview.id, reviewScanId: sa.id, sourceScanId: sourceScan.id, sourceFindingId: sourceFinding.id, db, environment });
+    if (verifyBrowser) await verifyBrowser({ call, origin, cookies, projectId: a.id, gatewayScanId: uploaded.scanId, reportPath, queuedScanId: retry.scanId, aiFindingId: aiFinding.id, workflowFindingId: regression.id, historicalFindingId: originalIdentityFinding.id, reviewJobId: queuedReview.id, reviewScanId: sa.id, sourceScanId: sourceScan.id, sourceFindingId: sourceFinding.id, db, environment });
     // Recovery rotates an epoch even if a restored session counter repeats.
     const recoveredEpoch = randomBytes(16).toString("hex");
     await db.user.update({ where: { id: "alice" }, data: { sessionEpoch: recoveredEpoch } });
