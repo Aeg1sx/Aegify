@@ -100,7 +100,7 @@ def concurrent_writes(root: Node, source: bytes) -> list[tuple[int, str]]:
         ):
             concurrent.add(owner)
         if _mutation(node):
-            writes.setdefault(owner, set()).add(node.start_point.row + 1)
+            writes.setdefault(owner, set()).add(node.start_point[0] + 1)
         pending.extend((child, owner) for child in node.named_children)
     matched = sorted({line for owner in concurrent for line in writes.get(owner, ())})
     if not matched:
