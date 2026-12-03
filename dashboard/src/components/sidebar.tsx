@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Waypoints,
   ChevronDown,
   LayoutDashboard,
@@ -59,7 +61,7 @@ interface ActiveJob {
   scan: { repository: string };
 }
 
-function LlmJobIndicator() {
+function LlmJobIndicator({ compact }: { compact: boolean }) {
   const { t } = useI18n();
   const [job, setJob] = useState<ActiveJob | null>(null);
 
@@ -88,6 +90,12 @@ function LlmJobIndicator() {
   if (!job) return null;
 
   const queued = job.status === "pending";
+  if (compact) {
+    const label = t(queued ? "Review queued" : "Active review");
+    return <Link href="/llm-scan" aria-label={label} title={label} className="grid min-h-11 place-items-center border-t border-sidebar-border">
+      {queued ? <Clock size={16} aria-hidden /> : <ClipboardList size={16} aria-hidden />}
+    </Link>;
+  }
 
   return (
     <Link
@@ -130,10 +138,12 @@ function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
+      aria-label={t(dark ? "Light mode" : "Dark mode")}
+      title={t(dark ? "Light mode" : "Dark mode")}
       className="flex items-center gap-2 px-3 min-h-11 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors w-full"
     >
       {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-      {dark ? t("Light mode") : t("Dark mode")}
+      <span>{dark ? t("Light mode") : t("Dark mode")}</span>
     </button>
   );
 }
@@ -147,34 +157,41 @@ function listenViewport(notify: () => void) {
 const mobileViewport = () => window.matchMedia(mobileQuery).matches;
 const serverViewport = () => false;
 
-function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate }: {
-  pathname: string; workspaceAdmin: boolean; auditReader: boolean; onNavigate?: () => void;
+function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate, compact = false, onCompact }: {
+  pathname: string; workspaceAdmin: boolean; auditReader: boolean; onNavigate?: () => void; compact?: boolean; onCompact?: () => void;
 }) {
   const { t } = useI18n();
   return <>
-    <div className="rail-brand"><WorkspaceBrand onNavigate={onNavigate} /></div>
+    <div className="rail-brand">
+      <WorkspaceBrand onNavigate={onNavigate} />
+      {onCompact && <button type="button" className="rail-size" onClick={onCompact}
+        aria-label={t(compact ? "Expand sidebar" : "Collapse sidebar")} title={t(compact ? "Expand sidebar" : "Collapse sidebar")}>
+        {compact ? <PanelLeftOpen aria-hidden size={16} /> : <PanelLeftClose aria-hidden size={16} />}
+      </button>}
+    </div>
     <nav aria-label={t("Workspace")} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-5 pt-3">
       {navSections.map((section) => {
         const items = section.items.filter((item) => item.href === "/audit" ? auditReader : workspaceAdmin || !["/settings", "/rules"].includes(item.href));
         if (!items.length) return null;
         const links = <ul>{items.map((item) => {
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
-            return <li key={item.href}><Link href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+            return <li key={item.href}><Link href={item.href} onClick={onNavigate} title={compact ? t(item.label) : undefined} aria-label={compact ? t(item.label) : undefined} aria-current={active ? "page" : undefined}
               className={cn("workspace-nav-link flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm transition-colors md:min-h-9",
                 active ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60")}>
               <item.icon aria-hidden className="size-4 shrink-0" /><span>{t(item.label)}</span>
             </Link></li>;
           })}</ul>;
-        if (section.label === "Configuration") return <details key={section.label} className="rail-disclosure"
+        if (section.label === "Configuration" && !compact) return <details key={section.label} className="rail-disclosure"
           open={items.some(item => pathname === item.href) || undefined}>
           <summary>{t("Configuration")} <ChevronDown size={14} aria-hidden /></summary>{links}</details>;
         return <div key={section.label}><p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{t(section.label)}</p>{links}</div>;
       })}
     </nav>
-    <LlmJobIndicator />
-    <div className="shrink-0 border-t border-sidebar-border p-3">
-      <UserMenu /><LanguageSwitcher /><ThemeToggle />
-      <p className="px-3 text-xs text-sidebar-foreground/70">v0.3.0-beta.1</p>
+    <LlmJobIndicator compact={compact} />
+    <div className="rail-footer">
+      <UserMenu />
+      <div className="rail-preferences"><LanguageSwitcher /><ThemeToggle /></div>
+      <p className={compact ? "sr-only" : "px-3 pb-1 font-mono text-xs text-muted-foreground"}>v0.3.0-beta.1</p>
     </div>
   </>;
 }
@@ -196,6 +213,18 @@ function MobileNavigation({ pathname, workspaceAdmin, auditReader }: { pathname:
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try { setCompact(localStorage.getItem("sidebar-density") === "compact"); } catch { /* Session state is available. */ }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  function toggleCompact() {
+    const next = !compact;
+    setCompact(next);
+    try { localStorage.setItem("sidebar-density", next ? "compact" : "expanded"); } catch { /* Session state is available. */ }
+  }
   const mobile = useSyncExternalStore(listenViewport, mobileViewport, serverViewport);
   const [roles, setRoles] = useState({ workspaceAdmin: false, auditReader: false });
   const { workspaceAdmin, auditReader } = roles;
@@ -211,7 +240,7 @@ export function Sidebar() {
   }, [authPage, pathname]);
   if (authPage) return null;
   if (mobile) return <MobileNavigation key={pathname} pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} />;
-  return <aside className="workspace-rail app-sidebar hidden w-48 shrink-0 flex-col border-r border-sidebar-border md:flex xl:w-56">
-    <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} />
+  return <aside data-compact={compact} className="workspace-rail desktop-rail app-sidebar hidden shrink-0 flex-col border-r border-sidebar-border md:flex">
+    <Navigation pathname={pathname} workspaceAdmin={workspaceAdmin} auditReader={auditReader} compact={compact} onCompact={toggleCompact} />
   </aside>;
 }

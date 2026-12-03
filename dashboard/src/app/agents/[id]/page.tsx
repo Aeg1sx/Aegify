@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -249,9 +250,9 @@ function AgentRunReview({ id }: { id: string }) {
             </TabsList>
             <label className="flex items-center gap-3 text-sm font-medium lg:hidden">
               {t("Stage")}
-              <select className="workbench-select h-11 flex-1 bg-card px-3 text-sm" value={activeStage.role} onChange={(event) => setActiveRole(event.target.value)}>
+              <StyledSelect className="workbench-select h-11 flex-1 bg-card px-3 text-sm" value={activeStage.role} onChange={(event) => setActiveRole(event.target.value)}>
                 {run.stages.map((stage) => <option key={stage.id} value={stage.role}>{ROLE_LABEL[stage.role] ? t(ROLE_LABEL[stage.role]) : stage.role}</option>)}
-              </select>
+              </StyledSelect>
             </label>
           </div>
           {run.stages.map((stage) => (

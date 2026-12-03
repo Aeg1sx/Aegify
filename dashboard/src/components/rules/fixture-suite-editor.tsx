@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -54,7 +55,7 @@ export function FixtureSuiteEditor({ value, onChange, disabled }: { value: strin
         <div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-medium">Expected findings · {current.expected.length ? "positive case" : "negative case"}</h3>
           {!current.expected.length && <p className="text-xs text-muted-foreground">This case expects no findings. Any detected location counts as a false positive.</p>}
           {current.expected.map((expected, position) => <div key={position} className="flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-xs">File<select className={fieldClass} value={expected.file_path} disabled={disabled} onChange={(event) => updateCase({ ...current, expected: current.expected.map((item, at) => at === position ? { ...item, file_path: event.target.value } : item) })}>{current.files.map((file, at) => <option key={at} value={file.path}>{file.path}</option>)}</select></label>
+            <label className="min-w-0 flex-1 text-xs">File<StyledSelect className={fieldClass} value={expected.file_path} disabled={disabled} onChange={(event) => updateCase({ ...current, expected: current.expected.map((item, at) => at === position ? { ...item, file_path: event.target.value } : item) })}>{current.files.map((file, at) => <option key={at} value={file.path}>{file.path}</option>)}</StyledSelect></label>
             <label className="w-24 text-xs">Start line<input type="number" min={1} className={fieldClass} value={expected.line_start} disabled={disabled} onChange={(event) => updateCase({ ...current, expected: current.expected.map((item, at) => at === position ? { ...item, line_start: Number(event.target.value) } : item) })} /></label>
             <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => updateCase({ ...current, expected: current.expected.filter((_, at) => at !== position) })}>Remove</Button>
           </div>)}

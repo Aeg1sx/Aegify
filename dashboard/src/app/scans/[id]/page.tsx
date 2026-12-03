@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { dateFormatter } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 import { useCallback, useEffect, useState } from "react";
@@ -332,7 +333,8 @@ function ScanRecord({ id }: { id: string }) {
               </label>
               <label className="min-w-0 flex-1 sm:flex-none">
                 <span className="sr-only">{t("Filter scan by severity")}</span>
-                <select
+                <StyledSelect
+                  aria-label={t("Filter scan by severity")}
                   value={severity}
                   onChange={(event) => setSeverity(event.target.value)}
                   className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -343,7 +345,7 @@ function ScanRecord({ id }: { id: string }) {
                       {levelOrder.includes(level) ? t(level.charAt(0).toUpperCase() + level.slice(1)) : level}
                     </option>
                   ))}
-                </select>
+                </StyledSelect>
               </label>
               {filtering && (
                 <button

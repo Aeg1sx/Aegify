@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -286,7 +287,7 @@ export default function ApiSpecificationsPage() {
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:px-5">
           <label className="min-w-0">
             <span className="mb-1.5 block text-xs font-medium">{t("Scan snapshot")}</span>
-            <select
+            <StyledSelect
               id="spec-scan"
               className={fieldClass}
               value={scanId}
@@ -312,11 +313,11 @@ export default function ApiSpecificationsPage() {
                   {date(scan.createdAt)}
                 </option>
               ))}
-            </select>
+            </StyledSelect>
           </label>
           <label className="min-w-0">
             <span className="mb-1.5 block text-xs font-medium">{t("Repository scope")}</span>
-            <select
+            <StyledSelect
               id="spec-repository"
               className={fieldClass}
               value={repositoryId ?? "__choose__"}
@@ -332,7 +333,7 @@ export default function ApiSpecificationsPage() {
                   {id || "Default repository"}
                 </option>
               ))}
-            </select>
+            </StyledSelect>
           </label>
         </div>
         <button

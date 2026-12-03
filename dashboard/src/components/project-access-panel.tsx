@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -160,7 +161,8 @@ export function ProjectAccessPanel({ projectId, archived }: { projectId: string;
               </label>
               <label>
                 Role
-                <select
+                <StyledSelect
+                  aria-label="Role"
                   aria-describedby="project-role-description"
                   className={selectStyle}
                   value={role}
@@ -171,7 +173,7 @@ export function ProjectAccessPanel({ projectId, archived }: { projectId: string;
                       {value}
                     </option>
                   ))}
-                </select>
+                </StyledSelect>
               </label>
               <Button disabled={busy} type="submit">
                 Save access
@@ -236,7 +238,8 @@ export function ProjectAccessPanel({ projectId, archived }: { projectId: string;
                   </label>
                   <label>
                     Expires in
-                    <select
+                    <StyledSelect
+                      aria-label="Expires in"
                       className={selectStyle}
                       value={days}
                       onChange={(event) => setDays(event.target.value)}
@@ -246,7 +249,7 @@ export function ProjectAccessPanel({ projectId, archived }: { projectId: string;
                           {value} days
                         </option>
                       ))}
-                    </select>
+                    </StyledSelect>
                   </label>
                   <Button disabled={busy} type="submit">
                     Create token

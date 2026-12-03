@@ -10,6 +10,7 @@ import { URL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
 import { log } from "node:console";
+import { checkStyledPickers } from "./styled-select-browser-check.mjs";
 import { checkDashboardLanguages } from "./language-browser-check.mjs";
 import { checkFindingFlowPath } from "./finding-flow-path-browser-check.mjs";
 import { checkFindingRowSelection } from "./finding-row-browser-check.mjs";
@@ -1537,6 +1538,7 @@ try {
       localAuthFixture = false;
 
       await context.setCookie({ name: "authjs.session-token", value: cookies.alice, domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" });
+      await checkStyledPickers(context, origin);
       await page.goto(origin, { waitUntil: "networkidle0" });
       await waitText(page, "No unresolved critical or high findings.");
       const coverageLink = await page.waitForSelector('[aria-label="Incomplete scan coverage"] a');

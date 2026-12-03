@@ -1,0 +1,12 @@
+.job { border-radius: .25rem; }
+.progress { padding: .7rem .85rem; border-inline-start: 2px solid var(--primary); background: var(--muted); }
+.progress progress { width: 100%; height: .38rem; accent-color: var(--primary); }
+.metadata { display: flex; flex-wrap: wrap; gap: .65rem 1.75rem; font-size: .78rem; }
+.metadata dt { font-size: .73rem; }
+.metadata dd { font-family: var(--font-geist-mono), monospace; font-variant-numeric: tabular-nums; }
+.events { border-block: 1px solid var(--border); }
+.event { display: grid; align-items: baseline; grid-template-columns: 11.5rem minmax(0,1fr); gap: .7rem; padding: .55rem .65rem; font-size: .8rem; overflow-wrap: anywhere; }
+.event + .event { border-top: 1px solid var(--border); }
+.event > :first-child { font-family: var(--font-geist-mono), monospace; font-size: .73rem; }
+.event:nth-child(even) { background: var(--muted); }
+@media (max-width: 38rem) { .event { grid-template-columns: minmax(0,1fr); gap: .16rem; } }

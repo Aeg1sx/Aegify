@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search } from "lucide-react";
@@ -217,7 +218,7 @@ export function SpecificationReview({
                   }}
                 />
               </label>
-              <select
+              <StyledSelect
                 aria-label="Filter contract associations"
                 className={fieldClass}
                 value={filter}
@@ -232,13 +233,13 @@ export function SpecificationReview({
                     {label}
                   </option>
                 ))}
-              </select>
+              </StyledSelect>
               {!!operations.length && (
                 <div className="sm:col-span-2 xl:hidden">
                   <label htmlFor="contract-operation" className="mb-1 block text-xs font-medium">
                     Operation
                   </label>
-                  <select
+                  <StyledSelect
                     id="contract-operation"
                     className={fieldClass}
                     value={operation.pointer}
@@ -249,7 +250,7 @@ export function SpecificationReview({
                         {item.method} {item.path}
                       </option>
                     ))}
-                  </select>
+                  </StyledSelect>
                 </div>
               )}
             </div>

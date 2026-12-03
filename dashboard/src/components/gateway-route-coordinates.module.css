@@ -1,0 +1,30 @@
+.facts, .flow {
+  min-width: 0;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+.facts { display: grid; gap: .4rem; }
+.stop { min-width: 0; overflow-wrap: anywhere; }
+.stop dt { display: flex; align-items: center; gap: .45rem; color: var(--muted-foreground); font-size: .73rem; font-weight: 550; }
+.stop dt svg { flex: none; width: .95rem; height: .95rem; }
+.stop dd { margin: .15rem 0 0; }
+.stop code { font-family: var(--font-geist-mono, monospace), monospace; font-size: .8rem; }
+.stop ul { display: grid; gap: .22rem; margin: 0; padding: 0; list-style: none; }
+.note { color: var(--muted-foreground); font-size: .75rem; }
+.flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.flow .stop { position: relative; padding: .75rem .8rem; border: 1px solid var(--border); background: var(--card); border-radius: 4px; }
+.flow .stop + .stop::before, .flow .stop + .stop::after { position: absolute; content: ""; color: var(--muted-foreground); }
+.flow .stop + .stop::before { width: 1.2rem; top: 1.5rem; right: 100%; border-top: 1px solid; }
+.flow .stop + .stop::after { width: 5px; height: 5px; top: calc(1.5rem - 2px); right: calc(100% + 2px); border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }
+.flow .stop[data-unresolved] { border-style: dashed; }
+.flow .stop[data-unresolved]::before { border-top-style: dashed; }
+.flow .stop[data-unresolved]::after { content: none; }
+.flow dd { margin-top: .45rem; }
+@container (max-width: 32rem) {
+  .flow { grid-template-columns: 1fr; gap: .85rem; }
+  .flow .stop { display: grid; grid-template-columns: minmax(6.2rem, 32%) minmax(0,1fr); align-items: baseline; gap: .1rem .5rem; }
+  .flow .stop dd { grid-column: 2; margin: 0; }
+  .flow .stop + .stop::before { width: 0; height: .85rem; right: auto; left: 1.25rem; top: auto; bottom: 100%; border-top: 0; border-left: 1px solid; }
+  .flow .stop[data-unresolved]::before { border-left-style: dashed; }
+  .flow .stop + .stop::after { right: auto; left: calc(1.25rem - 2px); top: -7px; transform: rotate(135deg); }
+}

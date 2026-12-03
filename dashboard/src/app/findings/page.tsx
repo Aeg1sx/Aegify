@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, SlidersHorizontal, Save, ListChecks, Loader2, ArrowLeft, ArrowUpRight, X } from "lucide-react";
@@ -167,9 +168,9 @@ export default function FindingsPage() {
   };
 
   function selectFilter(key: keyof FindingFilters, label: string, values: Array<[string, string]>) {
-    return <select aria-label={t(label)} className="workbench-select w-full" value={filters[key]} onChange={(e) => change(key, e.target.value)}>
+    return <StyledSelect aria-label={t(label)} className="workbench-select w-full" value={filters[key]} onChange={(e) => change(key, e.target.value)}>
       <option value="">{t(label)}</option>{values.map(([value, name]) => <option key={value} value={value}>{["severity", "status", "evidenceState", "source", "disposition"].includes(key) ? t(name) : name}</option>)}
-    </select>;
+    </StyledSelect>;
   }
 
   if (invalidScope) return <section className="workbench-panel space-y-3 p-5">
@@ -184,10 +185,10 @@ export default function FindingsPage() {
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="workbench-title">{t("Findings")}</h1>
       {inspected && <button type="button" onClick={closeInspector} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary md:hidden"><ArrowLeft aria-hidden className="size-4" />{t("Back to list")}</button>}
-      <select aria-label={t("Finding view")} className="workbench-select min-h-11 max-w-[65%] text-sm sm:hidden" value={viewIndex} onChange={(event) => setFilters(views[Number(event.target.value)].filters)}>
+      <StyledSelect aria-label={t("Finding view")} className="workbench-select min-h-11 max-w-[65%] text-sm sm:hidden" value={viewIndex} onChange={(event) => setFilters(views[Number(event.target.value)].filters)}>
         {viewIndex < 0 && <option value={-1} disabled>{t(QUEUE_LABELS[filters.queue as keyof typeof QUEUE_LABELS] || "Custom view")}</option>}
         {views.map((view, index) => <option key={index} value={index}>{view.name}</option>)}
-      </select>
+      </StyledSelect>
       {filters.queue && <button type="button" className="hidden min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium sm:inline-flex" onClick={() => change("queue", "")} aria-label={t("Clear review queue filter")}>{t(QUEUE_LABELS[filters.queue as keyof typeof QUEUE_LABELS])}<X aria-hidden className="size-3.5" /></button>}
     </header>
     {scoped && <section aria-label={t("Review scope")} className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-card px-4 py-2">
@@ -223,7 +224,7 @@ export default function FindingsPage() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 basis-full sm:flex-1"><Search aria-hidden className="absolute left-3 top-3.5 size-4 text-muted-foreground" /><input type="search" aria-label={t("Search findings")} placeholder={t("Search rule, file, or message…")} className="h-11 w-full rounded-md border border-input bg-card pl-9 pr-3 text-base sm:text-sm" value={filters.search} onChange={(e) => change("search", e.target.value)} /></div>
         <Button variant="outline" className="h-11" aria-expanded={advanced} aria-controls="finding-filters" onClick={() => setAdvanced(!advanced)}><SlidersHorizontal aria-hidden />{t("Filters")}{filterCount > 0 && <span className="font-mono">{filterCount}</span>}</Button>
-        <select aria-label={t("Sort findings")} className="workbench-select ml-auto h-11 text-sm" value={filters.sort} onChange={(e) => change("sort", e.target.value)}><option value="newest">{t("Newest first")}</option><option value="oldest">{t("Oldest first")}</option><option value="file">{t("Source location")}</option><option value="rule">{t("Rule name")}</option></select>
+        <StyledSelect aria-label={t("Sort findings")} className="workbench-select ml-auto h-11 text-sm" value={filters.sort} onChange={(e) => change("sort", e.target.value)}><option value="newest">{t("Newest first")}</option><option value="oldest">{t("Oldest first")}</option><option value="file">{t("Source location")}</option><option value="rule">{t("Rule name")}</option></StyledSelect>
       </div>
       <div id="finding-filters" hidden={!advanced} className="workbench-panel space-y-4 p-4">
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -239,7 +240,7 @@ export default function FindingsPage() {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3 text-sm">
           {!filters.scanId && <label className="inline-flex min-h-10 items-center gap-2"><input type="checkbox" checked={filters.history === "true"} onChange={(e) => change("history", e.target.checked ? "true" : "")} />{t("Include history")}</label>}
           <label className="inline-flex min-h-10 items-center gap-2"><input type="checkbox" checked={showOwner} onChange={(e) => { setShowOwner(e.target.checked); try { localStorage.setItem("aegify.findingOwner", e.target.checked ? "visible" : "hidden"); } catch {} }} />{t("Show owners")}</label>
-          <select className="workbench-select" aria-label={t("Table density")} value={compact ? "compact" : "comfortable"} onChange={(e) => { setCompact(e.target.value === "compact"); try { localStorage.setItem("aegify.tableDensity", e.target.value); } catch {} }}><option value="compact">{t("Compact rows")}</option><option value="comfortable">{t("Comfortable rows")}</option></select>
+          <StyledSelect className="workbench-select" aria-label={t("Table density")} value={compact ? "compact" : "comfortable"} onChange={(e) => { setCompact(e.target.value === "compact"); try { localStorage.setItem("aegify.tableDensity", e.target.value); } catch {} }}><option value="compact">{t("Compact rows")}</option><option value="comfortable">{t("Comfortable rows")}</option></StyledSelect>
           <button type="button" className="min-h-10 text-sm text-primary hover:underline" onClick={() => setFilters(defaults)}>{t("Reset filters")}</button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
