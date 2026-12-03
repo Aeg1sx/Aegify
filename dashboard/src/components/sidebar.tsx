@@ -191,6 +191,7 @@ function Navigation({ pathname, workspaceAdmin, auditReader, onNavigate, compact
     <div className="rail-footer">
       <UserMenu />
       <div className="rail-preferences"><LanguageSwitcher /><ThemeToggle /></div>
+      <p className={compact ? "sr-only" : "px-3 pb-1 font-mono text-xs text-muted-foreground"}>v0.3.0-beta.1</p>
     </div>
   </>;
 }
