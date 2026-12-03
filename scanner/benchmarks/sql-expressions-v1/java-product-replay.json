@@ -1,0 +1,58 @@
+{
+  "baseline": "65f31fae34e85c4d44fa006000453dafe7e864cd",
+  "criterion": "Scan complete production files. Score a CWE-89 finding only at the specified query site. Count original and repaired site warnings separately. Developer-visible selection.",
+  "cases": [
+    {
+      "repository": "apache/ofbiz-framework",
+      "path": "framework/entity/src/main/java/org/apache/ofbiz/entity/condition/EntityFunction.java",
+      "original": {
+        "commit": "98d624f9cf1fb2fd6de78833c23ff4814cd74139",
+        "sha256": "cb368174641dc24e92963ad1645e2a710b107b2a3e7fe99718b7c83a3a925025",
+        "line": 225,
+        "baseline_rules": []
+      },
+      "fixed": {
+        "commit": "231b3cb3cd3aec32362b2f2c794f6222349f80af",
+        "sha256": "11b55211dcd177f2d7d71663dbd7240b13923802c3e102fa3fe29b982ef358d4",
+        "line": 225,
+        "baseline_rules": []
+      }
+    },
+    {
+      "repository": "apache/velocity-engine",
+      "path": "src/java/org/apache/velocity/runtime/resource/loader/DataSourceResourceLoader.java",
+      "original": {
+        "commit": "8f226de350b755e1fe5496e5b8de7b5882fde1dd",
+        "sha256": "1bab7944cae74da4e14b7e777f492b2ef267e81c83a0fff8fbb0de56ca30c80a",
+        "line": 418,
+        "baseline_rules": [
+          "AEG-SQL-002"
+        ]
+      },
+      "fixed": {
+        "commit": "38625b83fa0297a110e3814e5ef3b3c5d6eefbba",
+        "sha256": "9df35804d8cbf9c83a7e424a23069497a527f1f6315675523775a9e88ba6f08f",
+        "line": 412,
+        "baseline_rules": [
+          "AEG-SQL-002"
+        ]
+      }
+    },
+    {
+      "repository": "apache/gravitino",
+      "path": "catalogs-contrib/catalog-jdbc-clickhouse/src/main/java/org/apache/gravitino/catalog/clickhouse/operations/ClickHouseTableOperations.java",
+      "original": {
+        "commit": "b096dd2c42b041fcf4aa03af0c713394fd94bc94",
+        "sha256": "ea69bbc589e92d266f19e4ed723baccea552a7134835cde2d7fd5d89f2a10625",
+        "line": 115,
+        "baseline_rules": []
+      },
+      "fixed": {
+        "commit": "c2fc58bf13b618d6169f47f6cbc24c873b4c2144",
+        "sha256": "cda1250dbe33ba80909d68039e251f0483bd038a7fa22722ab5eb74f09883fa5",
+        "line": 117,
+        "baseline_rules": []
+      }
+    }
+  ]
+}
