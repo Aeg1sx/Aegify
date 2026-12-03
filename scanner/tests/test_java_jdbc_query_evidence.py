@@ -171,3 +171,96 @@ def test_long_identifiers_do_not_alias_on_text_limit(tmp_path):
         f'final String {field} = "x";',
     )
     assert findings == []
+
+
+def test_class_sql_text_block_tracks_only_consumed_format_arguments(tmp_path):
+    template = 'private static final String QUERY = """\nSELECT %s %% %n\n""";'
+    ast, findings = review(
+        tmp_path,
+        "String sql = QUERY.formatted(input, other); c.prepareStatement(sql);",
+        "Connection c, String input,\nString other",
+        template,
+    )
+    facts = next(call.query_expression for call in ast.calls if call.query_expression)
+    assert len(findings) == 1
+    assert facts.origin_lines == [9]
+    assert facts.constructions == ["format_call"]
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        '"SELECT %%s".formatted(input)',
+        '"SELECT %s".formatted("fixed", input)',
+        '"SELECT %s %s".formatted(input)',
+        '"SELECT %d".formatted(input)',
+        '"SELECT %1$s".formatted(input)',
+        "QUERY.formatted(sanitize(input))",
+    ],
+)
+def test_unconsumed_unmodeled_and_transformed_arguments(tmp_path, expr):
+    _, findings = review(
+        tmp_path,
+        f"c.prepareStatement({expr});",
+        extra=(
+            'private static final String QUERY = "SELECT %s"; '
+            "String sanitize(String x) { return x; }"
+        ),
+    )
+    assert not findings
+
+
+@pytest.mark.parametrize(
+    ("body", "extra"),
+    [
+        (
+            'String QUERY = "fixed %s"; c.prepareStatement(QUERY.formatted(input));',
+            'private static final String QUERY = "SELECT %s";',
+        ),
+        ("c.prepareStatement(QUERY.formatted(input));", 'static String QUERY = "SELECT %s";'),
+        (
+            "c.prepareStatement(QUERY.formatted(input));",
+            'class Nested { private static final String QUERY = "SELECT %s"; }',
+        ),
+    ],
+)
+def test_field_template_respects_ownership_and_shadowing(tmp_path, body, extra):
+    _, findings = review(tmp_path, body, extra=extra)
+    assert not findings
+
+
+def test_latest_local_write_and_guarded_servlet_read(tmp_path):
+    ast, findings = review(
+        tmp_path,
+        """String user = "";
+        if (null != req.getHeader("u")) { user = req.getHeader("u"); }
+        user = java.net.URLDecoder.decode(user, "UTF-8");
+        String query = "SELECT " + user;
+        s.execute(query);
+        query = "SELECT fixed";
+        s.execute(query);""",
+        "Statement s, HttpServletRequest req",
+    )
+    assert [f.line_start for f in findings] == [12]
+    assert [c.query_expression.origin_lines for c in ast.calls if c.query_expression] == [[9]]
+
+
+@pytest.mark.parametrize(
+    "writes",
+    [
+        'if (req.getHeader("a") != null) val = req.getHeader("b");',
+        'if (req.getHeader("a") != null) val = req.getHeader("a"); else val = "fixed";',
+        'val = input; if (input.length() > 2) val = "fixed";',
+        "while (input.length() > 2) { val = input; }",
+        'val = input; val = "fixed";',
+        'val = input; val = other.decode(val, "UTF-8");',
+    ],
+)
+def test_uncertain_or_overwritten_writes_do_not_supply_evidence(tmp_path, writes):
+    _, findings = review(
+        tmp_path,
+        f'String val = ""; {writes} s.execute("SELECT " + val);',
+        "Statement s, String input, HttpServletRequest req, Decoder other",
+        "interface Decoder { String decode(String s, String charset); }",
+    )
+    assert not findings
