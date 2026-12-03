@@ -54,7 +54,7 @@ export function CodeHighlight({ code, language, filePath, lineStart = 1, highlig
     <figure className={"code-frame " + styles.frame} aria-label={filePath || label || t("Code snippet")}>
       <figcaption className={styles.toolbar}>
         <FileCode2 aria-hidden className={styles.fileIcon} />
-        <span className={styles.filename}>{filePath ? <><span>{filePath.slice(0, fileBreak)}</span><strong>{filePath.slice(fileBreak)}</strong></> : label || lang}</span>
+        <span className={styles.filename}>{filePath ? <><span>{filePath.slice(0, fileBreak)}</span><strong>{filePath.slice(fileBreak)}{reported && <>:{reported}</>}</strong></> : label || lang}</span>
         {code && <><button type="button" aria-label={t("Wrap code lines")} title={t("Wrap code lines")} aria-pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText aria-hidden /></button>
         <button type="button" aria-label={t("Copy code")} title={t("Copy code")} onClick={async () => {
           try { await navigator.clipboard.writeText(code); setCopyState("Copied"); }
@@ -83,7 +83,7 @@ export function CodeHighlight({ code, language, filePath, lineStart = 1, highlig
       )}
       {code && <div className={styles.footer}>
         <span>{lineStart === null ? t("Relative line numbers") : t("Excerpt · L{range}", {range: lineRange(lineStart, lineStart + lines.length - 1)})}</span>
-        {reported && <span className={styles.reported}>{t("Reported location")} <b>L{reported}</b></span>}
+        {reported && !filePath && <span className={styles.reported}>{t("Reported location")} <b>L{reported}</b></span>}
         {truncated && <span>{t("Preview limited to 100,000 characters · copy includes the full snippet")}</span>}
       </div>}
     </figure>
