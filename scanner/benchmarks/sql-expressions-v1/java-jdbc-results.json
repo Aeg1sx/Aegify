@@ -1,0 +1,216 @@
+{
+  "scanner_source": "96a8917",
+  "selection_commit": "9c716fb",
+  "wheel_sha256": "7faf4d6582cb350b382e57664f0d7ca074dbb870ae7e14717a9a93a658f69b9f",
+  "corpus_digest": "sha256:7dd4f5bb83ccd913b4fec2ee6faa0fb93f3d1b1ee56cf2e24e91c08e49320b9c",
+  "config_digest": "sha256:6cd6a325a57e25d5df82daa511f68cfa664bccfc6dd33c60ed95d425243995b6",
+  "java": {
+    "baseline": {
+      "status": "completed",
+      "label_cases": 2740,
+      "outcomes_digest": "sha256:1eeb5a86a97fe699414fc62036d6664cf78131370533bba648ec722119c457d6",
+      "measurement": {
+        "scan_seconds": 185.92025113105774,
+        "evaluation_wall_seconds": 187.42852316703647,
+        "peak_rss_self_bytes": 1093156864,
+        "peak_rss_children_bytes": 0,
+        "memory_scope": "Process-lifetime high-water marks; separate peaks, not a summed total"
+      },
+      "all_candidates": {
+        "true_positives": 503,
+        "false_positives": 29,
+        "false_negatives": 829,
+        "true_negatives": 1253,
+        "scored_cases": 2614,
+        "unscored_cases": 126,
+        "precision": 0.9454887218045113,
+        "recall": 0.37762762762762764
+      },
+      "cwe89": {
+        "all_candidates": {
+          "true_positives": 24,
+          "false_positives": 12,
+          "false_negatives": 248,
+          "true_negatives": 220,
+          "scored_cases": 504,
+          "unscored_cases": 0,
+          "precision": 0.6666666666666666,
+          "recall": 0.08823529411764706
+        },
+        "advisory": {
+          "true_positives": 3,
+          "false_positives": 0,
+          "false_negatives": 269,
+          "true_negatives": 232,
+          "scored_cases": 504,
+          "unscored_cases": 0,
+          "precision": 1.0,
+          "recall": 0.011029411764705883
+        },
+        "blocking": {
+          "true_positives": 21,
+          "false_positives": 12,
+          "false_negatives": 251,
+          "true_negatives": 220,
+          "scored_cases": 504,
+          "unscored_cases": 0,
+          "precision": 0.6363636363636364,
+          "recall": 0.07720588235294118
+        }
+      }
+    },
+    "candidate": {
+      "status": "completed",
+      "label_cases": 2740,
+      "outcomes_digest": "sha256:1f85daa6235071c5be5e615211d1cdf5eb16097de1dd5326e687971a5ad67022",
+      "measurement": {
+        "scan_seconds": 191.62454915046692,
+        "evaluation_wall_seconds": 193.11177116603358,
+        "peak_rss_self_bytes": 1088782336,
+        "peak_rss_children_bytes": 0,
+        "memory_scope": "Process-lifetime high-water marks; separate peaks, not a summed total"
+      },
+      "all_candidates": {
+        "true_positives": 504,
+        "false_positives": 29,
+        "false_negatives": 828,
+        "true_negatives": 1253,
+        "scored_cases": 2614,
+        "unscored_cases": 126,
+        "precision": 0.9455909943714822,
+        "recall": 0.3783783783783784
+      },
+      "cwe89": {
+        "all_candidates": {
+          "true_positives": 25,
+          "false_positives": 12,
+          "false_negatives": 247,
+          "true_negatives": 220,
+          "scored_cases": 504,
+          "unscored_cases": 0,
+          "precision": 0.6756756756756757,
+          "recall": 0.09191176470588236
+        },
+        "advisory": {
+          "true_positives": 4,
+          "false_positives": 0,
+          "false_negatives": 268,
+          "true_negatives": 232,
+          "scored_cases": 504,
+          "unscored_cases": 0,
+          "precision": 1.0,
+          "recall": 0.014705882352941176
+        },
+        "blocking": {
+          "true_positives": 21,
+          "false_positives": 12,
+          "false_negatives": 251,
+          "true_negatives": 220,
+          "scored_cases": 504,
+          "unscored_cases": 0,
+          "precision": 0.6363636363636364,
+          "recall": 0.07720588235294118
+        }
+      }
+    }
+  },
+  "case_changes": [
+    {
+      "case": "BenchmarkTest00008",
+      "from": {
+        "all_candidates": "fn",
+        "advisory": "fn",
+        "blocking": "fn"
+      },
+      "to": {
+        "all_candidates": "tp",
+        "advisory": "tp",
+        "blocking": "fn"
+      },
+      "candidate_rules": [
+        "AEG-SQL-002"
+      ]
+    }
+  ],
+  "python": {
+    "label_cases": 1230,
+    "outcomes_digest": "sha256:7a34619c43d6b0354325cd5e7f8f34988836d5efcabd24bea91c86e1af3ab09f",
+    "all_candidates": {
+      "true_positives": 452,
+      "false_positives": 53,
+      "false_negatives": 0,
+      "true_negatives": 725,
+      "scored_cases": 1230,
+      "unscored_cases": 0,
+      "precision": 0.8950495049504951,
+      "recall": 1.0
+    },
+    "changed_outcomes": 0
+  },
+  "product_sites": [
+    {
+      "repository": "apache/ofbiz-framework",
+      "side": "original",
+      "line": 225,
+      "baseline_rules": [],
+      "candidate_rules": [],
+      "messages": []
+    },
+    {
+      "repository": "apache/velocity-engine",
+      "side": "original",
+      "line": 418,
+      "baseline_rules": [
+        "AEG-SQL-002"
+      ],
+      "candidate_rules": [
+        "AEG-SQL-002"
+      ],
+      "messages": [
+        "SQL text passed to 'stmt.executeQuery' is assembled using concatenation with unresolved values (selected first_positional; value origins: 409). Use bound parameters for data values. Static construction candidate; input trust and database binding require review."
+      ]
+    },
+    {
+      "repository": "apache/gravitino",
+      "side": "original",
+      "line": 115,
+      "baseline_rules": [],
+      "candidate_rules": [
+        "AEG-SQL-002"
+      ],
+      "messages": [
+        "SQL text passed to 'connection.prepareStatement' is assembled using format_call with unresolved values (selected first_positional; value origins: 111). Use bound parameters for data values. Static construction candidate; input trust and database binding require review."
+      ]
+    },
+    {
+      "repository": "apache/ofbiz-framework",
+      "side": "fixed",
+      "line": 225,
+      "baseline_rules": [],
+      "candidate_rules": [],
+      "messages": []
+    },
+    {
+      "repository": "apache/velocity-engine",
+      "side": "fixed",
+      "line": 412,
+      "baseline_rules": [
+        "AEG-SQL-002"
+      ],
+      "candidate_rules": [
+        "AEG-SQL-002"
+      ],
+      "messages": [
+        "SQL text passed to 'conn.prepareStatement' is assembled using concatenation with unresolved values (selected first_positional; value origins: 409). Use bound parameters for data values. Static construction candidate; input trust and database binding require review."
+      ]
+    },
+    {
+      "repository": "apache/gravitino",
+      "side": "fixed",
+      "line": 117,
+      "baseline_rules": [],
+      "candidate_rules": [],
+      "messages": []
+    }
+  ]
+}
