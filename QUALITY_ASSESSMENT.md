@@ -1,7 +1,11 @@
 # Aegify quality and release assessment
 
-Assessment updated 2026-12-02. Published release `v0.3.0-beta.1`.
+Assessment updated 2026-12-04. Published release `v0.3.0-beta.1`.
 The new acceptance work below describes the development checkout, not a replacement release.
+
+## Java JDBC review, December 4
+
+The installed scanner flagged two of three original Apache SQL sites and one repaired site. The previous version flagged one original and the same repaired site. OWASP Java SQL findings increased from 24 to 25 of 272 positive labels, with 12 false positives among 232 negative labels. The blocking decisions and all 1,230 Python case outcomes were stable. [Product sites, corpus results and rerun instructions](scanner/benchmarks/sql-expressions-v1/java-jdbc-dec04.md)
 
 ## December development measurements
 

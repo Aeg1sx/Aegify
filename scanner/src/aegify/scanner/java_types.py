@@ -20,6 +20,7 @@ def known_types(root: Node, imports: list[ImportInfo]) -> dict[str, str]:
     types["javax.sql.DataSource"] = "javax.sql.DataSource"
     for qualified in (
         "java.util.Random",
+        "java.net.URLDecoder",
         "java.util.Base64",
         "java.util.HexFormat",
         "org.owasp.esapi.ESAPI",
