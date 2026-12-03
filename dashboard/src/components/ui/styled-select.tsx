@@ -26,6 +26,7 @@ function ListPicker({ id, className, style, children, onChange, onInvalid, ...pr
   const [options, setOptions] = useState<Array<{value: string; label: string; disabled: boolean}>>([]);
   const [selected, setSelected] = useState("");
   const [open, setOpen] = useState(false);
+  const selectedValue = props.value == null ? selected : String(props.value);
 
   useEffect(() => {
     const select = backing.current;
@@ -44,7 +45,7 @@ function ListPicker({ id, className, style, children, onChange, onInvalid, ...pr
   }, [children, props.value, props.defaultValue]);
 
   return <span className={styles.fallback} data-slot="styled-select">
-    <Select.Root value={"v" + selected} disabled={props.disabled} open={open} onOpenChange={setOpen}
+    <Select.Root value={"v" + selectedValue} disabled={props.disabled} open={open} onOpenChange={setOpen}
       onValueChange={encoded => {
         const select = backing.current;
         if (!select) return;
@@ -56,7 +57,7 @@ function ListPicker({ id, className, style, children, onChange, onInvalid, ...pr
         style={style} title={props.title} autoFocus={props.autoFocus} tabIndex={props.tabIndex}
         aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} aria-describedby={props["aria-describedby"]}
         aria-invalid={props["aria-invalid"]} aria-required={props.required}>
-        <span>{options.find(option => option.value === selected)?.label}</span><Select.Icon asChild><ChevronDown size={15} /></Select.Icon>
+        <span>{options.find(option => option.value === selectedValue)?.label}</span><Select.Icon asChild><ChevronDown size={15} /></Select.Icon>
       </Select.Trigger>
       <Select.Portal><Select.Content position="popper" align="start" sideOffset={4} collisionPadding={8} className={styles.content}>
         <Select.Viewport className={styles.viewport}>{options.map(option =>

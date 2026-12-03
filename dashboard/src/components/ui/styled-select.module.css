@@ -6,7 +6,7 @@
 }
 @layer components { .fallback > button { display: inline-flex; } }
 .fallback > select[hidden] { display: none; }
-.fallback > button { justify-content: space-between; align-items: center; gap: .65rem; padding: .4rem .7rem; min-height: 2.3rem; }
+.fallback > button { justify-content: space-between; align-items: center; gap: .65rem; padding: .4rem .7rem; min-height: 2.75rem; }
 .fallback > button span { min-width: 0; }
 .fallback > button svg { flex-shrink: 0; }
 .fallback > button:disabled, .native > select:disabled { cursor: default; opacity: .6; }
@@ -30,7 +30,7 @@
   .native > select:not([multiple]):not([size]), .native > select::picker(select) { appearance: base-select; }
   .native > select:not([multiple]):not([size]) {
     align-items: center; justify-content: space-between; gap: .7rem;
-    background-image: none; padding: .42rem .7rem; min-height: 2.3rem;
+    background-image: none; padding: .42rem .7rem; min-height: 2.75rem;
   }
   .native > select::picker-icon { color: var(--muted-foreground); content: "⌄"; font-size: 1em; line-height: 1; }
   .native > select:open::picker-icon { rotate: 180deg; }

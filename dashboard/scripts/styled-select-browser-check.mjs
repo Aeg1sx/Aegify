@@ -39,7 +39,7 @@ export async function checkStyledPickers(context, origin) {
       await page.keyboard.press("Enter");
       await page.waitForFunction(() => new globalThis.URL(globalThis.location.href).searchParams.get("sort") === "oldest");
       await page.focus(selector);
-      await page.keyboard.press("Space");
+      await page.keyboard.press(" ");
       await page.keyboard.press("Escape");
       await page.waitForFunction(sel => globalThis.document.activeElement === globalThis.document.querySelector(sel)
         && !globalThis.document.querySelector('select:open, [role="listbox"]'), {}, selector);
