@@ -14,9 +14,7 @@ import styles from "./scan-service-map.module.css";
 const pageSize = 4;
 const statusIcons = { resolved: Check, ambiguous: CircleHelp, unresolved: Unplug } as const;
 
-function routeLabel(route: GatewayRouteReview) {
-  return route.name || `Unnamed route · line ${route.line}`;
-}
+
 
 function framework(schema: string) {
   return schema.startsWith("kong.") ? "Kong" : "Spring Cloud Gateway";
@@ -41,6 +39,7 @@ export function ScanServiceMap({ scanId, review, coverage }: {
   const partial = review?.inputStatus === "partial";
   const StatusIcon = route && statusIcons[route.status];
   const coverageLimit = 6;
+  const routeLabel = (entry: GatewayRouteReview) => entry.name || t("Unnamed route") + " · " + t("Line {line}", {line: entry.line});
 
   if (!review && !coverage.length) return null;
 
@@ -87,7 +86,7 @@ export function ScanServiceMap({ scanId, review, coverage }: {
                   <button type="button" className={styles.routeNode} aria-pressed={routeIndex === index}
                     aria-controls="service-map-evidence" onClick={() => setRouteIndex(index)}>
                     <Route aria-hidden />
-                    <span><strong>{routeLabel(item)}</strong><small>{t("Line")} {item.line}</small></span>
+                    <span><strong>{routeLabel(item)}</strong><small>{item.coordinates?.apiPaths[0] || t("Line {line}", {line: item.line})}</small></span>
                   </button>
                   {resolved ? <Link prefetch={false} href={scanFindingsHref(scanId, item.owners[0])}
                     className={styles.ownerNode} aria-label={t("Review scan findings for {repository}", {repository: item.owners[0]})}>
@@ -110,13 +109,13 @@ export function ScanServiceMap({ scanId, review, coverage }: {
         </div>
         <div id="service-map-evidence" className={styles.evidence} aria-live="polite" aria-atomic="true">
           <div><span className={styles.kind}>{t("Selected route")}</span><strong>{routeLabel(route)}</strong>
-            <span className={styles.state}><StatusIcon aria-hidden /> {route.status}</span></div>
+            <span className={styles.state}><StatusIcon aria-hidden /> {t({ resolved: "Resolved", ambiguous: "Ambiguous", unresolved: "Unresolved" }[route.status])}</span></div>
           <div><span className={styles.kind}>{t("Declaration")}</span><code>{file.path}:{route.line}</code>
             <small>{t("Document")} {route.document} · {route.schema}</small></div>
-          <GatewayRouteCoordinates route={route} />
           <div><span className={styles.kind}>{t("Ownership evidence")}</span><span>{t(gatewayReasons[route.reason])}</span>
             {route.owners.length > 1 && <RouteOwners route={route} scanId={scanId} />}
           </div>
+          <div className={styles.routeDetail}><GatewayRouteCoordinates route={route} flow /></div>
         </div>
       </> : <div className={styles.empty}>
         <FileCode2 aria-hidden />

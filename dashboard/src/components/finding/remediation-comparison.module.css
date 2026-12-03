@@ -1,0 +1,34 @@
+.comparison { min-width: 0; container-type: inline-size; }
+.head, .head h5, .switcher { display: flex; align-items: center; }
+.head { justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem; padding-bottom: .75rem; }
+.head h5 { gap: .45rem; font-size: .94rem; font-weight: 620; }
+.head h5 svg { width: 1.05rem; height: 1.05rem; }
+.switcher { padding: 2px; border: 1px solid var(--border); border-radius: 5px; background: var(--muted); }
+.switcher button { min-height: 2.4rem; padding: .24rem .65rem; border: 1px solid transparent; border-radius: 3px; font-size: .8rem; color: var(--muted-foreground); }
+.switcher button:hover { color: var(--foreground); }
+.switcher button[aria-pressed=true] { color: var(--primary); font-weight: 620; border-color: var(--border); background: var(--card); }
+.comparison :is(button, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.patch { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.summary { padding: .55rem .8rem; font: .77rem/1.5 var(--font-geist-mono), monospace; }
+.scroll { max-height: 28rem; overflow: auto; }
+.scroll table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.scroll th { white-space: nowrap; overflow-wrap: normal; word-break: normal; position: sticky; top: 0; z-index: 1; padding: .3rem .4rem; border-block: 1px solid var(--border); background: var(--muted); font-size: .71rem; font-weight: 520; text-align: end; color: var(--muted-foreground); }
+.scroll th:nth-child(-n+2) { width: 1%; min-width: 4rem; }
+.shortLabel { display: none; }
+.scroll td { width: 1%; padding: .12rem .42rem; text-align: end; user-select: none; vertical-align: top; color: var(--muted-foreground); font: .82rem/1.75 var(--font-geist-mono), monospace; }
+.scroll th:last-child, .scroll td.line { width: auto; text-align: start; }
+.scroll td.line { color: var(--foreground); user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.scroll td.marker { padding-inline: .35rem; border-inline-start: 1px solid var(--border); }
+.scroll tr[data-change=add] { background: color-mix(in srgb, #269460 13%, var(--card)); }
+.scroll tr[data-change=remove] { background: color-mix(in srgb, #d14d59 11%, var(--card)); }
+.scroll tr[data-change=add] .marker { color: #126a3c; font-weight: 700; }
+.scroll tr[data-change=remove] .marker { color: #a52e40; font-weight: 700; }
+:global(.dark) .scroll tr[data-change=add] .marker { color: #93dfaa; }
+:global(.dark) .scroll tr[data-change=remove] .marker { color: #ffacaf; }
+.message { font-size: .84rem; color: var(--muted-foreground); padding-block: .45rem; }
+@container (max-width: 29rem) {
+  .switcher button { min-height: 2.75rem; }
+  .scroll th:nth-child(-n+2) { min-width: 2.65rem; }
+  .shortLabel { display: inline; }
+  .fullLabel { display: none; }
+}

@@ -11,8 +11,8 @@
 .actions, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; font-size: .875rem; }
 .actions button { background: var(--primary); color: var(--primary-foreground); border-color: transparent; cursor: pointer; }
 .actions a, .empty a { text-decoration: underline; text-underline-offset: .2em; }
-.table { width: 100%; font-size: .9rem; border-collapse: collapse; }
-.table th, .table td { text-align: start; padding: .85rem .7rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
+.table { width: 100%; font-size: .85rem; border-collapse: collapse; }
+.table th, .table td { text-align: start; padding: .72rem .7rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
 .table th { color: var(--muted-foreground); font-size: .8rem; font-weight: 600; }
 .filterLink { color: var(--primary); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .2em; }
 .filterLink:hover { text-decoration-color: currentColor; }
@@ -35,4 +35,14 @@
   .table td:nth-child(2) { grid-row: 1; font-weight: 600; }
   .table time, .identity { font-size: .825rem; }
   .mobileLabel { display: inline; margin-right: .55rem; }
+}
+
+.dateRow th { border-top: 1px solid var(--border); background: var(--muted); color: var(--foreground); padding-block: .45rem; font-size: .75rem; }
+.table tbody td:first-child { white-space: nowrap; font-family: var(--font-geist-mono), monospace; font-size: .78rem; }
+.table tbody tr:not(.dateRow):focus-within, .table tbody tr:not(.dateRow):hover { background: var(--card); }
+.filters label { font-size: .75rem; color: var(--muted-foreground); }
+.filters input, .filters select { color: var(--foreground); background-color: var(--card); }
+@media (max-width: 44rem) {
+  .table .dateRow { display: block; padding: 0; }
+  .dateRow th { display: block; padding: .5rem .6rem; }
 }

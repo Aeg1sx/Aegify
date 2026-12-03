@@ -84,9 +84,9 @@ export function EvidenceWorkbench({ finding, onClose, detailQuery = "" }: { find
     </div>}
     {onClose && <div className="border-y px-4">{tabs}</div>}
     <div id={tabsId + "-panel"} className={onClose ? "space-y-4 p-4" : "space-y-4 py-4"} role="tabpanel" tabIndex={0} aria-labelledby={tabsId + tab}>
-      {tab === "source" && !configuration && <FindingRoutes key={finding.id} findingId={finding.id} />}
       {tab === "source" && (configuration ? <ConfigurationEvidence finding={finding} /> :
         <CodeHighlight code={finding.codeSnippet} filePath={finding.filePath} lineStart={start} highlightStart={finding.lineStart} highlightEnd={finding.lineEnd} selectedLine={selectedLine} onLineSelect={setSelectedLine} />)}
+      {tab === "source" && !configuration && <FindingRoutes key={finding.id} findingId={finding.id} />}
       {tab === "flow" && <>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h3 className="flex items-center gap-2 text-sm font-medium"><GitBranch aria-hidden className="size-4 text-muted-foreground" />{t("Recorded static flow")}</h3>

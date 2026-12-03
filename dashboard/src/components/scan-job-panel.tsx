@@ -3,6 +3,7 @@
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import styles from "./scan-job-panel.module.css";
 import { Button } from "@/components/ui/button";
 import { phaseLabels, type JobObservation } from "@/lib/job-observation";
 
@@ -129,7 +130,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
     : job.status[0].toUpperCase() + job.status.slice(1);
   const percent = Math.round(Math.min(1, Math.max(0, scan.progressPercent)) * 100);
   return (
-    <section aria-label={t("Source scan job")} className="workbench-panel min-w-0">
+    <section aria-label={t("Source scan job")} className={"workbench-panel min-w-0 " + styles.job}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
         <div>
           <h2 className="text-sm text-muted-foreground">{t("Source scan")}</h2>
@@ -183,7 +184,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
           </p>
         )}
         {inProgress && scan.progressPhaseName !== "starting" && (
-          <div>
+          <div className={styles.progress}>
             <div className="mb-1 flex justify-between gap-2 text-xs">
               <span>{scan.progressPhaseName}</span>
               <span className="tabular-nums">{percent}%</span>
@@ -196,7 +197,7 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
             />
           </div>
         )}
-        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
+        <dl className={styles.metadata}>
           <div>
             <dt className="text-muted-foreground">{t("Attempts used")}</dt>
             <dd className="mt-1 tabular-nums">
@@ -233,11 +234,11 @@ export function ScanJobPanel({ scanId, onFinished }: { scanId: string; onFinishe
             )}
           </summary>
           {state.events.length > 0 && (
-            <ol className="divide-y" aria-label={t("Scan activity")}>
+            <ol className={styles.events} aria-label={t("Scan activity")}>
               {state.events.map((event) => (
                 <li
                   key={event.id}
-                  className="grid items-baseline gap-1 py-2 text-xs sm:grid-cols-[10rem_minmax(0,1fr)]"
+                  className={styles.event}
                 >
                   <span className="tabular-nums text-muted-foreground">
                     <Timestamp value={event.createdAt} />

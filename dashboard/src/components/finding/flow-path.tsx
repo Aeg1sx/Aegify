@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/locale-provider";
 import { useRef, type KeyboardEvent } from "react";
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, CornerDownRight } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, CornerDownRight } from "lucide-react";
 import { describeFlowMessage, type EvidenceStep } from "@/lib/code-evidence";
 import styles from "./flow-path.module.css";
 
@@ -65,13 +65,12 @@ export function FlowPath({ steps, selected, rowPrefix, onSelect, onInspect }: Pr
               title={t("Show omitted steps")} onClick={() => selectInDiagram(previous + 1)}>+{t(skipped === 1 ? "{count} step" : "{count} steps", {count: skipped})}</button>
           </li>,
           <li key={index} className={styles.step}>
-            {position > 0 && !skipped && <ArrowRight aria-hidden className={styles.connector} />}
             <button type="button" data-step-index={index} aria-pressed={selected === index} aria-controls={rowPrefix + index}
               aria-label={t("Inspect step {index}, {label}, {file}, line {line}", {index: index + 1, label: t(label), file: step.file || t("Unknown file"), line: step.line})}
               title={step.file || undefined} onKeyDown={(event) => move(event, index)} onClick={() => onInspect(index)}>
+              <span className={styles.number} aria-hidden>{index + 1}</span>
               <span className={styles.label}><Icon aria-hidden /><span>{t(label)}</span></span>
               <span className={styles.location}>{file}<span> · L{step.line}</span></span>
-              <span className={styles.number}>{t("Step {index}", {index: index + 1})}</span>
             </button>
           </li>,
         ];

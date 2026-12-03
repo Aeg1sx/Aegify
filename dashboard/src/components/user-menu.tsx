@@ -12,7 +12,7 @@ export function UserMenu() {
   if (!user) return null;
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5">
+    <div className="rail-account flex items-center gap-2 px-3 py-1.5">
       {user.image ? (
         <span
           role="img"
