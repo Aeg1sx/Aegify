@@ -83,15 +83,6 @@
 .source-route-list a b { font:600 .68rem var(--font-geist-mono),monospace; color:var(--primary); }
 .source-route-list a code { overflow-wrap:anywhere; font-size:.8rem; color:var(--foreground); text-decoration:underline; text-underline-offset:3px; }
 .source-route-list a span { margin-left:auto; font-size:.72rem; color:var(--muted-foreground); }
-#workspace select:not([multiple]):not([size]) {
-  appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235b7188' stroke-width='1.7'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat;
-  background-position:right .65rem center; background-size:1rem; padding-right:2.15rem;
-  border:1px solid var(--input); border-radius:5px; cursor:pointer;
-}
-#workspace select:disabled { cursor:default; opacity:.6; }
-#workspace select:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
-@media (forced-colors:active) { #workspace select:not([multiple]):not([size]) { appearance:auto; background-image:none; } }
-
 @media(min-width:64rem) {
   .triage-grid.with-inspector #finding-inspector { position:sticky; top:.75rem; max-height:calc(100dvh - 1.5rem); overflow:auto; }
 }

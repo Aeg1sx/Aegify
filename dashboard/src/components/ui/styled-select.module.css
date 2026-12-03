@@ -1,5 +1,5 @@
 .native, .fallback { display: contents; }
-:global(#workspace) .native > select, .fallback > button {
+.native > select, .fallback > button {
   box-sizing: border-box; min-width: 0; max-width: 100%; cursor: pointer;
   border: 1px solid var(--input); border-radius: .25rem; background-color: var(--card);
   color: var(--foreground); font-size: .82rem; text-align: start;
@@ -10,7 +10,7 @@
 .fallback > button span { min-width: 0; }
 .fallback > button svg { flex-shrink: 0; }
 .fallback > button:disabled, .native > select:disabled { cursor: default; opacity: .6; }
-.fallback > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.native > select:focus-visible, .fallback > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .content {
   z-index: 80; min-width: min(max(12rem, var(--radix-select-trigger-width)), var(--radix-select-content-available-width)); max-width: var(--radix-select-content-available-width);
   max-height: min(23rem, var(--radix-select-content-available-height)); overflow-y: auto;
@@ -27,8 +27,8 @@
 .item[data-highlighted] { outline: 1px solid var(--ring); outline-offset: -1px; background: var(--muted); }
 .item[data-disabled] { opacity: .54; }
 @supports (appearance: base-select) and selector(::picker(select)) {
-  :global(#workspace) .native > select:not([multiple]):not([size]), .native > select::picker(select) { appearance: base-select; }
-  :global(#workspace) .native > select:not([multiple]):not([size]) {
+  .native > select:not([multiple]):not([size]), .native > select::picker(select) { appearance: base-select; }
+  .native > select:not([multiple]):not([size]) {
     align-items: center; justify-content: space-between; gap: .7rem;
     background-image: none; padding: .42rem .7rem; min-height: 2.3rem;
   }
@@ -53,5 +53,10 @@
   .native option::checkmark { order: 1; margin-inline-start: auto; color: var(--primary); }
 }
 @media (pointer: coarse) {
-  .native option, .item, :global(#workspace) .native > select:not([multiple]):not([size]), .fallback > button { min-height: 2.75rem; }
+  .native option, .item, .native > select:not([multiple]):not([size]), .fallback > button { min-height: 2.75rem; }
+}
+
+@media (forced-colors: active) {
+  .native option:checked, .item[data-state="checked"] { color: HighlightText; background: Highlight; }
+  .native option:focus-visible, .item[data-highlighted] { outline-color: Highlight; }
 }
