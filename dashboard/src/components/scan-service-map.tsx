@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useState } from "react";
 import Link from "next/link";
@@ -59,12 +60,12 @@ export function ScanServiceMap({ scanId, review, coverage }: {
 
       {review && review.files.length > 1 && <div className={styles.controls}>
         <label htmlFor="service-map-file">{t("Configuration")}</label>
-        <select id="service-map-file" value={fileIndex}
+        <StyledSelect aria-label={t("Configuration")} id="service-map-file" value={fileIndex}
           onChange={(event) => { setFileIndex(Number(event.target.value)); setRouteIndex(0); }}>
           {review.files.map((item, index) => <option key={index} value={index}>
             {item.repositoryId && item.repositoryId + " · "}{item.path}
           </option>)}
-        </select>
+        </StyledSelect>
       </div>}
 
       {file && route && StatusIcon ? <>

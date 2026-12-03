@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -102,16 +103,16 @@ export function GatewayInventoryPanel({ review, scanId }: { review: GatewayRevie
         <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <label className="grid min-w-0 gap-1 text-xs font-medium">
             {t("Configuration file")}
-            <select className={selectClass} value={fileIndex} onChange={(event) => { setFileIndex(Number(event.target.value)); setPage(0); }}>
+            <StyledSelect aria-label={t("Configuration file")} className={selectClass} value={fileIndex} onChange={(event) => { setFileIndex(Number(event.target.value)); setPage(0); }}>
               <option value={-1}>{t("All configuration files")}</option>
               {review.files.map((file, index) => <option key={index} value={index}>{fileLabel(file)}</option>)}
-            </select>
+            </StyledSelect>
           </label>
           <label className="grid min-w-0 gap-1 text-xs font-medium">
             {t("Ownership status")}
-            <select className={selectClass} value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
+            <StyledSelect aria-label={t("Ownership status")} className={selectClass} value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
               {filters.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-            </select>
+            </StyledSelect>
           </label>
           <label className="grid min-w-0 gap-1 text-xs font-medium">
             {t("Destination repository")}

@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowLeft, Download, FlaskConical, Loader2, Play, RefreshCw } from "lucide-react";
@@ -151,7 +152,7 @@ export function RuleFixtureWorkbench({ projectId }: { projectId: string }) {
       <p className="text-xs text-muted-foreground">Run the same exported inputs in CI: <code className="break-all">aegify test-rule rule.yml --fixtures fixtures.json --timeout-seconds 30 --json</code>. The lab does not publish a global rule.</p>
     </>}
     {actionError && <p role="alert" className="rounded-md bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{actionError}</p>}
-    <section className="space-y-4" aria-label="Evaluation history"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">3. Evaluation results</h2><label className="flex min-w-0 max-w-full flex-col gap-1 text-xs sm:flex-row sm:items-center sm:gap-2">Recent runs <select aria-label="Evaluation history" value={selected} onChange={(event) => setSelected(event.target.value)} className="min-w-0 max-w-full rounded border border-input bg-background p-2">{!jobs.length && <option value="">No evaluations yet</option>}{jobs.map((job) => <option key={job.id} value={job.id}>{label(job)} · {new Date(job.createdAt).toLocaleString()} · {job.id.slice(-6)}</option>)}</select></label></div>
+    <section className="space-y-4" aria-label="Evaluation history"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">3. Evaluation results</h2><label className="flex min-w-0 max-w-full flex-col gap-1 text-xs sm:flex-row sm:items-center sm:gap-2">Recent runs <StyledSelect aria-label="Evaluation history" value={selected} onChange={(event) => setSelected(event.target.value)} className="min-w-0 max-w-full rounded border border-input bg-background p-2">{!jobs.length && <option value="">No evaluations yet</option>}{jobs.map((job) => <option key={job.id} value={job.id}>{label(job)} · {new Date(job.createdAt).toLocaleString()} · {job.id.slice(-6)}</option>)}</StyledSelect></label></div>
       {detailError && <p role="alert" className="text-sm text-red-600">{detailError}</p>}
       {selected && !visible && !detailError && <p className="text-sm text-muted-foreground">Loading saved evaluation…</p>}
       {!selected && <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Run an example to see exact matches, missed findings and false positives here.</div>}

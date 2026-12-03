@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
@@ -781,9 +782,9 @@ function FindingDetailRecord({ id }: { id: string }) {
         {mayTriage ? <form className="mt-4 space-y-4" onChange={() => setTriageNotice("")} onSubmit={(event) => { event.preventDefault(); void saveTriage(); }}>
           <div className="finding-decision-fields">
             <label className="grid gap-1.5 text-sm font-medium">{t("Status")}
-              <select aria-label={t("Triage status")} className="workbench-select min-h-11 w-full font-normal" disabled={!canEditTriage} value={triageStatus} onChange={(event) => setTriageStatus(event.target.value)}>
+              <StyledSelect aria-label={t("Triage status")} className="workbench-select min-h-11 w-full font-normal" disabled={!canEditTriage} value={triageStatus} onChange={(event) => setTriageStatus(event.target.value)}>
                 {findingStatusOptions.map(({ value, label }) => <option key={value} value={value}>{value === "open" && locale === "ko" ? t("open") : t(label)}</option>)}
-              </select>
+              </StyledSelect>
             </label>
             {finding.workflow?.scope === "identity" && <label className="grid gap-1.5 text-sm font-medium">{t("Expiry date")}
               <input type="date" aria-label={t("Triage expiry")} className="workbench-select min-h-11 w-full min-w-0 font-normal" disabled={!canEditTriage} value={triageExpiresAt} onChange={(event) => setTriageExpiresAt(event.target.value)} />
@@ -826,9 +827,9 @@ function FindingDetailRecord({ id }: { id: string }) {
           {mayTriage ? <form onChange={() => setAssignmentNotice("")} onSubmit={(event) => { event.preventDefault(); void saveManagement(); }}>
             <div className="assignment-fields">
               <label>{t("Owner or team")}<input value={owner} disabled={!canEditTriage} maxLength={200} onChange={(event) => setOwner(event.target.value)} aria-label={t("Finding owner")} /></label>
-              <label>{t("Priority")}<select value={priority} disabled={!canEditTriage} onChange={(event) => setPriority(event.target.value)} aria-label={t("Remediation priority")}>
+              <label>{t("Priority")}<StyledSelect className="min-h-11 w-full text-sm font-normal" value={priority} disabled={!canEditTriage} onChange={(event) => setPriority(event.target.value)} aria-label={t("Remediation priority")}>
                 <option value="">{t("Unspecified")}</option><option value="p0">P0</option><option value="p1">P1</option><option value="p2">P2</option><option value="p3">P3</option>
-              </select></label>
+              </StyledSelect></label>
               <label>{t("Due date")}<input type="date" value={dueAt} disabled={!canEditTriage} onChange={(event) => setDueAt(event.target.value)} aria-label={t("Remediation due date")} /></label>
               <label>{t("Tags")} <span className="sr-only" id="tag-format">{t("Separate tags with commas.")}</span><input value={tags} disabled={!canEditTriage} placeholder="api, auth" onChange={(event) => setTags(event.target.value)} aria-label={t("Finding tags")} aria-describedby="tag-format" /></label>
               <Button type="submit" variant="outline" className="min-h-11 justify-self-start" disabled={!canEditTriage || jiraCreating}>{finding.workflow?.needsReview ? t("Save reviewed assignment") : t("Save assignment")}</Button>
@@ -898,7 +899,7 @@ function FindingDetailRecord({ id }: { id: string }) {
                         className="workbench-select min-h-11 w-full pl-9 text-sm"
                       />
                     </label>
-                    <select
+                    <StyledSelect
                       value={graphType}
                       onChange={(event) => setGraphType(event.target.value)}
                       className="workbench-select min-h-11 max-w-full text-sm"
@@ -909,7 +910,7 @@ function FindingDetailRecord({ id }: { id: string }) {
                       <option value="sink">{t("Sinks")}</option>
                       <option value="module">{t("Modules")}</option>
                       <option value="function">{t("Functions")}</option>
-                    </select>
+                    </StyledSelect>
                     <Button
                       size="sm"
                       variant={focusEvidencePath ? "default" : "outline"}
@@ -998,7 +999,7 @@ function FindingDetailRecord({ id }: { id: string }) {
             <header className="finding-section-heading">
               <h2 id="model-review-heading">{t("Model review")}</h2>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <select
+                <StyledSelect
                   aria-label={t("Review language")}
                   value={analysisLang}
                   onChange={(event) => setAnalysisLang(event.target.value)}
@@ -1008,7 +1009,7 @@ function FindingDetailRecord({ id }: { id: string }) {
                   <option value="ko">한국어</option>
                   <option value="ja">日本語</option>
                   <option value="zh">中文</option>
-                </select>
+                </StyledSelect>
                 <Button variant="outline" size="sm" className="min-h-11" onClick={runAnalysis} disabled={analyzing}>
                   {analyzing && <Loader2 aria-hidden className="size-4 animate-spin" />}
                   {analyzing ? t("Reviewing…") : llmResult || batchResult ? t("Run again") : t("Run review")}

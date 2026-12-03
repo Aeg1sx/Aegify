@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { replaceHistorySearch, useHistorySearch } from "@/lib/use-history-search";
@@ -315,7 +316,7 @@ function InventoryView() {
           <div className="grid grid-cols-1 gap-3 @sm/inventory:grid-cols-2 @3xl/inventory:grid-cols-4">
             <label className="grid gap-1.5 text-xs text-muted-foreground">
               {t("Framework")}
-              <select
+              <StyledSelect
                 className={selectStyle}
                 value={framework}
                 onChange={(e) => update({ framework: e.target.value })}
@@ -324,11 +325,11 @@ function InventoryView() {
                 {frameworks.map((item) => (
                   <option key={item}>{item}</option>
                 ))}
-              </select>
+              </StyledSelect>
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">
               {t("HTTP method")}
-              <select
+              <StyledSelect
                 className={selectStyle}
                 value={method}
                 onChange={(e) => update({ method: e.target.value })}
@@ -337,19 +338,19 @@ function InventoryView() {
                 {["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ALL"].map((item) => (
                   <option key={item}>{item}</option>
                 ))}
-              </select>
+              </StyledSelect>
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">
               {t("Authentication")}
-              <select className={selectStyle} value={auth} onChange={(e) => update({ auth: e.target.value })}>
+              <StyledSelect className={selectStyle} value={auth} onChange={(e) => update({ auth: e.target.value })}>
                 <option value="">{t("All auth states")}</option>
                 <option value="true">{t("Auth signal recorded")}</option>
                 <option value="false">{t("No auth signal recorded")}</option>
-              </select>
+              </StyledSelect>
             </label>
             <label className="grid gap-1.5 text-xs text-muted-foreground">
               {t("Linked evidence")}
-              <select
+              <StyledSelect
                 className={selectStyle}
                 value={exposure}
                 onChange={(e) => update({ evidence: e.target.value })}
@@ -359,7 +360,7 @@ function InventoryView() {
                 <option value="gateway">{t("Gateway routes")}</option>
                 <option value="runtime">{t("Runtime observations")}</option>
                 <option value="unlinked">{t("No linked evidence")}</option>
-              </select>
+              </StyledSelect>
             </label>
           </div>
           <label className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm">

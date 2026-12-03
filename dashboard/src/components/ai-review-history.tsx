@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import type { SavedReview } from "@/lib/ai-review-history";
@@ -180,9 +181,9 @@ export function AiReviewHistory({ job }: { job: AiReviewJob }) {
             </div>
             <div className="px-4 py-3 @min-[44rem]:hidden">
               <label htmlFor={chooser} className="mb-1.5 block text-xs font-medium text-muted-foreground">Finding in this run</label>
-              <select id={chooser} value={selected ?? ""} onChange={(event) => selectResult(event.target.value)} className="h-11 w-full min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-sm">
+              <StyledSelect id={chooser} value={selected ?? ""} onChange={(event) => selectResult(event.target.value)} className="h-11 w-full min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-sm">
                 {page.reviews.map((row, index) => <option key={row.id} value={row.id}>{first + index}. {row.ruleName || row.ruleId} · {row.filePath}:{row.lineStart}</option>)}
-              </select>
+              </StyledSelect>
             </div>
             {(previous.length > 0 || page.nextCursor) && <div className="flex flex-wrap items-center gap-1 px-3 py-2 text-xs">
               <Button size="sm" variant="ghost" className="min-h-11" disabled={!previous.length} onClick={() => { const next = previous[previous.length - 1]; setPrevious((values) => values.slice(0, -1)); changePage(next); }}>Previous results</Button>

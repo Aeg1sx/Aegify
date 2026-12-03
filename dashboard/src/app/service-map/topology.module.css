@@ -10,15 +10,16 @@
 .switcher { padding: .65rem 0; border-block: 1px solid var(--border); margin-bottom: 1.1rem; }
 .switcher form, .mapHead label { min-width: 0; max-width: 100%; }
 .switcher label, .switcher nav, .mapHead label { font-size: .8rem; color: var(--muted-foreground); }
-.switcher select, .mapHead select, .switcher button, .switcher nav a { min-height: 2.5rem; max-width: 100%; min-width: 0; padding: .4rem .6rem; font-size: .8rem; color: var(--foreground); border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
-.switcher button { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); padding-inline: .9rem; font-weight: 600; }
+.switcher [data-slot="styled-select-trigger"], .mapHead [data-slot="styled-select-trigger"], .switcher button[type="submit"], .switcher nav a { min-height: 2.5rem; max-width: 100%; min-width: 0; padding: .4rem .6rem; font-size: .8rem; color: var(--foreground); border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
+.switcher button[type="submit"] { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); padding-inline: .9rem; font-weight: 600; }
 .workspace :is(button, a, select):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .mapLayout { display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(16rem, 1fr); background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
 .mapPanel, .inspector { min-width: 0; }
 .mapPanel { container-type: inline-size; }
 .mapHead { gap: .7rem 1rem; padding: 1rem 1.15rem; }
 .mapHead h2, .inspector h3, .routeDetail h3 { font-size: .98rem; font-weight: 640; letter-spacing: -.015em; }
-.mapHead select { max-width: 16rem; }
+.switcher [data-slot="styled-select"], .mapHead [data-slot="styled-select"] { min-width: 0; max-width: 100%; }
+.mapHead [data-slot="styled-select"] { max-width: 16rem; }
 .canvas, .noEdges { border-block: 1px solid var(--border); background-color: color-mix(in srgb, var(--background) 82%, var(--card)); }
 .canvas { padding: 1rem .65rem .25rem; background-image: radial-gradient(color-mix(in srgb, var(--muted-foreground) 22%, transparent) .7px, transparent .9px); background-size: 16px 16px; }
 .columns { display: grid; grid-template-columns: 62% 38%; padding: 0 .3rem 0 2%; font-size: .73rem; line-height: 1.5; font-weight: 550; color: var(--muted-foreground); }
@@ -94,8 +95,8 @@
   .mobileOwners svg { flex: none; }
   .mapHead, .mapFoot, .routeDetail, .inspector { padding-inline: .85rem; }
   .mapHead label { flex-wrap: wrap; width: 100%; }
-  .mapHead select { flex: 1; max-width: 100%; }
+  .mapHead [data-slot="styled-select"] { flex: 1; max-width: 100%; }
   .switcher form { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
   .switcher label { grid-column: 1/-1; }
-  .mapHead select, .switcher select, .switcher button, .pager button, .mapFoot > button { min-height: 2.75rem; }
+  .mapHead [data-slot="styled-select-trigger"], .switcher button, .pager button, .mapFoot > button { min-height: 2.75rem; }
 }

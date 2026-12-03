@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -163,7 +164,7 @@ export default function NewRulePage() {
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-2">
                 <label htmlFor="rule-severity" className="text-sm font-medium">{t("Severity")}</label>
-                <select
+                <StyledSelect
                   id="rule-severity"
                   value={form.severity}
                   onChange={(e) => update("severity", e.target.value)}
@@ -173,7 +174,7 @@ export default function NewRulePage() {
                   <option value="high">{t("High")}</option>
                   <option value="medium">{t("Medium")}</option>
                   <option value="low">{t("Low")}</option>
-                </select>
+                </StyledSelect>
               </div>
               <div className="space-y-2">
                 <label htmlFor="rule-cweId" className="text-sm font-medium">CWE ID</label>

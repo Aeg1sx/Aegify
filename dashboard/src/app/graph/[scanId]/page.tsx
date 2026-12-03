@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, useRef, useCallback, useMemo, use } from "react";
 import dynamic from "next/dynamic";
@@ -325,9 +326,9 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
           onClick={() => setView(name)}>{name === "structure" ? t("Structure & source") : t("Network")}</button>)}
       </div>
       <label className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><span className="hidden sm:inline">{t("Show")}</span>
-        <select aria-label={t("Graph scope")} className="workbench-select min-h-11" value={graphMode} onChange={(event) => {
+        <StyledSelect aria-label={t("Graph scope")} className="workbench-select min-h-11" value={graphMode} onChange={(event) => {
           setLoading(true); setGraphMode(event.target.value === "full" ? "full" : "summary");
-        }}><option value="summary">{t("Summary")}</option><option value="full">{t("Full graph")}</option></select>
+        }}><option value="summary">{t("Summary")}</option><option value="full">{t("Full graph")}</option></StyledSelect>
       </label>
     </div>}
     {error ? <p role="alert" className="py-5">{t(error)}</p> : loading && !scan ?
@@ -341,10 +342,10 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
         <section aria-label={t("Network")} className="min-w-0">
           <div className="graph-network-tools">
             <input aria-label={t("Search network symbols")} placeholder={t("Find a symbol or file")} className="workbench-select min-h-11" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <select aria-label={t("Filter network node types")} className="workbench-select min-h-11" value={filterType} onChange={(event) => setFilterType(event.target.value)}>
+            <StyledSelect aria-label={t("Filter network node types")} className="workbench-select min-h-11" value={filterType} onChange={(event) => setFilterType(event.target.value)}>
               <option value="">{t("All types")}</option><option value="entry_point">{t("Entry points")}</option><option value="sink">{t("Sinks")}</option>
               <option value="function">{t("Functions")}</option><option value="method">{t("Methods")}</option><option value="module">{t("Modules")}</option>
-            </select>
+            </StyledSelect>
             <div role="group" aria-label={t("Network zoom")} className="graph-zoom">
               <button type="button" aria-label={t("Zoom out")} title={t("Zoom out")} onClick={() => zoom(1 / 1.5)}><ZoomOut aria-hidden /></button>
               <button type="button" aria-label={t("Zoom in")} title={t("Zoom in")} onClick={() => zoom(1.5)}><ZoomIn aria-hidden /></button>

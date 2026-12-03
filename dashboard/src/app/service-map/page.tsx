@@ -1,3 +1,4 @@
+import { StyledSelect } from "@/components/ui/styled-select";
 import { getTranslator } from "@/lib/i18n-server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -40,9 +41,9 @@ export default async function ServiceMapPage({ searchParams }: { searchParams: I
     {!scan ? <section className={styles.empty}><Waypoints aria-hidden /><h2>{t("No gateway scans yet")}</h2>
       <p>{t("Scan a workspace with a Spring Cloud Gateway or Kong configuration to map its routes.")}</p><Link href="/projects">{t("Open projects")}</Link></section> : <>
       <div className={styles.switcher}><form action="/service-map">
-        <label htmlFor="map-scan">{t("Scan")}</label><select id="map-scan" name="scanId" defaultValue={scan.id}>
+        <label htmlFor="map-scan">{t("Scan")}</label><StyledSelect aria-label={t("Scan")} id="map-scan" name="scanId" defaultValue={scan.id}>
           {options.map(s => <option key={s.id} value={s.id}>{s.repository || s.project?.name || t("Workspace")} — {s.createdAt.toISOString().slice(0, 16).replace("T", " ")} UTC · {s.id.slice(-6)}</option>)}
-        </select><input type="hidden" name="page" value={page}/><button>{t("Open")}</button></form>
+        </StyledSelect><input type="hidden" name="page" value={page}/><button type="submit">{t("Open")}</button></form>
         {total > 20 && <nav aria-label={t("Gateway scan pages")}>{page > 1 && <Link href={"/service-map?page=" + (page - 1)}>{t("Newer")}</Link>}<span>{t("Page {page} of {pages}", { page, pages: Math.ceil(total / 20) })}</span>{page * 20 < total && <Link href={"/service-map?page=" + (page + 1)}>{t("Older")}</Link>}</nav>}
       </div>
       <ServiceTopology key={scan.id} scanId={scan.id} inventory={storedGatewayReview(scan.gatewayInventory)}

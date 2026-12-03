@@ -1,0 +1,57 @@
+.native, .fallback { display: contents; }
+:global(#workspace) .native > select, .fallback > button {
+  box-sizing: border-box; min-width: 0; max-width: 100%; cursor: pointer;
+  border: 1px solid var(--input); border-radius: .25rem; background-color: var(--card);
+  color: var(--foreground); font-size: .82rem; text-align: start;
+}
+@layer components { .fallback > button { display: inline-flex; } }
+.fallback > select[hidden] { display: none; }
+.fallback > button { justify-content: space-between; align-items: center; gap: .65rem; padding: .4rem .7rem; min-height: 2.3rem; }
+.fallback > button span { min-width: 0; }
+.fallback > button svg { flex-shrink: 0; }
+.fallback > button:disabled, .native > select:disabled { cursor: default; opacity: .6; }
+.fallback > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.content {
+  z-index: 80; min-width: min(max(12rem, var(--radix-select-trigger-width)), var(--radix-select-content-available-width)); max-width: var(--radix-select-content-available-width);
+  max-height: min(23rem, var(--radix-select-content-available-height)); overflow-y: auto;
+  padding: .25rem; color: var(--popover-foreground); background: var(--popover);
+  border: 1px solid var(--input); border-radius: .35rem;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+.viewport { min-width: 100%; }
+.item {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.35rem;
+  padding: .35rem .65rem; border-radius: 2px; font-size: .85rem; overflow-wrap: anywhere; color: var(--popover-foreground);
+}
+.item[data-state="checked"] { color: var(--primary); font-weight: 620; background: var(--accent); }
+.item[data-highlighted] { outline: 1px solid var(--ring); outline-offset: -1px; background: var(--muted); }
+.item[data-disabled] { opacity: .54; }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  :global(#workspace) .native > select:not([multiple]):not([size]), .native > select::picker(select) { appearance: base-select; }
+  :global(#workspace) .native > select:not([multiple]):not([size]) {
+    align-items: center; justify-content: space-between; gap: .7rem;
+    background-image: none; padding: .42rem .7rem; min-height: 2.3rem;
+  }
+  .native > select::picker-icon { color: var(--muted-foreground); content: "⌄"; font-size: 1em; line-height: 1; }
+  .native > select:open::picker-icon { rotate: 180deg; }
+  .native > select::picker(select) {
+    margin-block: .25rem; inline-size: max-content;
+    min-inline-size: min(max(12rem, anchor-size(self-inline)), calc(100vi - 1rem)); max-inline-size: calc(100vi - 1rem);
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    max-block-size: min(23rem, 70dvh); overflow: auto; padding: .25rem; overscroll-behavior: contain;
+    background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--input); border-radius: .35rem;
+    box-shadow: 0 5px 16px color-mix(in srgb, var(--foreground) 13%, transparent);
+  }
+  .native option {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-block-size: 2.35rem;
+    padding: .35rem .65rem; border-radius: 2px; background: var(--popover); color: var(--popover-foreground);
+    font-size: .85rem; font-weight: 450; white-space: normal; overflow-wrap: anywhere;
+  }
+  .native option:checked { background: var(--accent); color: var(--primary); font-weight: 620; }
+  .native option:enabled:is(:hover,:focus-visible) { outline: 1px solid var(--ring); outline-offset: -1px; background: var(--muted); }
+  .native option:disabled { opacity: .54; }
+  .native option::checkmark { order: 1; margin-inline-start: auto; color: var(--primary); }
+}
+@media (pointer: coarse) {
+  .native option, .item, :global(#workspace) .native > select:not([multiple]):not([size]), .fallback > button { min-height: 2.75rem; }
+}

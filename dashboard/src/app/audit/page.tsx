@@ -1,3 +1,4 @@
+import { StyledSelect } from "@/components/ui/styled-select";
 import { getTranslator } from "@/lib/i18n-server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -67,9 +68,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <a className={styles.download} href={"/api/audit?" + download}><Download size={16} aria-hidden />{t("Export JSONL")}</a>
     </header>
     <form className={styles.filters} key={selected.toString()} method="get" action="/audit" aria-label={t("Filter audit events")}>
-      <label>{t("Project")}<select name="projectId" defaultValue={selected.get("projectId") || ""}><option value="">{t("All accessible projects")}</option>
+      <label>{t("Project")}<StyledSelect name="projectId" aria-label={t("Project")} className="min-h-11 w-full text-sm" defaultValue={selected.get("projectId") || ""}><option value="">{t("All accessible projects")}</option>
         {selected.get("projectId") && !names.has(selected.get("projectId")!) && <option value={selected.get("projectId")!}>{selected.get("projectId")}</option>}
-        {page.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        {page.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</StyledSelect></label>
       <label>{t("Actor ID")}<input name="actor" maxLength={200} defaultValue={selected.get("actor") || ""} /></label>
       <label>{t("Action")}<input name="action" maxLength={200} defaultValue={selected.get("action") || ""} placeholder={t("e.g. project.create")} /></label>
       <label>{t("From (UTC)")}<input type="date" name="from" defaultValue={selected.get("from") || ""} /></label>

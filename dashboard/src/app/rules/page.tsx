@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import Link from "next/link";
 import { replaceHistorySearch, useHistorySearch } from "@/lib/use-history-search";
@@ -178,11 +179,11 @@ function RuleCatalog() {
           </label>
           <label className="grid gap-1.5 text-xs font-medium" htmlFor="rule-severity">
             {t("Severity")}
-            <select id="rule-severity" className="workbench-select min-h-11 w-full text-sm font-normal"
+            <StyledSelect id="rule-severity" className="workbench-select min-h-11 w-full text-sm font-normal"
               value={severity} onChange={(e) => update({ severity: e.target.value })}>
               <option value="">{t("All severities")}</option>
               {severities.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
-            </select>
+            </StyledSelect>
           </label>
         </div>
 

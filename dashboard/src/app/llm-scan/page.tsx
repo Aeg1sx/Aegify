@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { dateFormatter } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -237,7 +238,7 @@ export default function LLMScanPage() {
                 <label htmlFor="review-project" className="text-sm font-medium">
                   {t("Project")}
                 </label>
-                <select
+                <StyledSelect
                   id="review-project"
                   value={selectedProjectId}
                   onChange={(e) => {
@@ -256,14 +257,14 @@ export default function LLMScanPage() {
                       {p.name} ({p.scanCount} scans)
                     </option>
                   ))}
-                </select>
+                </StyledSelect>
               </div>
 
               <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="review-scan" className="text-sm font-medium">
                   {t("Scan")}
                 </label>
-                <select
+                <StyledSelect
                   id="review-scan"
                   value={selectedScanId}
                   onChange={(e) => { setSelectedScanId(e.target.value); setSelectedFindingIds([]); }}
@@ -278,7 +279,7 @@ export default function LLMScanPage() {
                       {s.repository || s.id.slice(0, 8)} - {new Date(s.createdAt).toLocaleDateString(locale)} ({s._count.findings} {t("findings")}{s._count.graphNodes > 0 ? `, ${s._count.graphNodes} graph nodes` : ""})
                     </option>
                   ))}
-                </select>
+                </StyledSelect>
               </div>
             </div>
 

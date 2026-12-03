@@ -21,7 +21,8 @@
 .link svg, .notice svg, .state svg, .empty a svg { flex-shrink: 0; width: .9rem; height: .9rem; }
 .controls { flex-wrap: wrap; gap: .2rem .8rem; padding: .4rem 1.25rem; border-top: 1px solid var(--border); }
 .controls label { color: var(--muted-foreground); font-size: .75rem; }
-.controls select { max-width: 100%; min-width: 0; min-height: 2.75rem; background: var(--card); color: var(--foreground); font-size: .8rem; font-weight: 550; }
+.controls [data-slot="styled-select"] { max-width: 100%; min-width: 0; }
+.controls [data-slot="styled-select-trigger"] { max-width: 100%; min-width: 0; min-height: 2.75rem; background: var(--card); color: var(--foreground); font-size: .8rem; font-weight: 550; }
 .canvas {
   --gap: clamp(1.5rem, 5cqw, 4.5rem);
   --line: color-mix(in srgb, var(--foreground) 47%, var(--border));

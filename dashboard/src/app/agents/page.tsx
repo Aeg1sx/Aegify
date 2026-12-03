@@ -1,4 +1,5 @@
 "use client";
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -100,7 +101,7 @@ export default function AgentsPage() {
       </div>
       <aside className="space-y-5">
         <section className="workbench-panel"><div className="workbench-heading"><h2 className="text-sm font-semibold">{t("New analysis")}</h2><Play className="h-4 w-4 text-muted-foreground" /></div><div className="space-y-4 p-5">
-          <label className="block text-xs text-muted-foreground">{t("Completed scan")}<select aria-label={t("Scan to analyze")} value={scanId} onChange={(e) => setScanId(e.target.value)} className="workbench-select mt-2 w-full">{!scans.length && <option value="">{t("No completed scans")}</option>}{scans.map((scan) => <option key={scan.id} value={scan.id}>{scan.repository || "Unnamed"} · {scan.commitSha?.slice(0, 8) || scan.id.slice(0, 8)}</option>)}</select></label>
+          <label className="block text-xs text-muted-foreground">{t("Completed scan")}<StyledSelect aria-label={t("Scan to analyze")} value={scanId} onChange={(e) => setScanId(e.target.value)} className="workbench-select mt-2 w-full">{!scans.length && <option value="">{t("No completed scans")}</option>}{scans.map((scan) => <option key={scan.id} value={scan.id}>{scan.repository || "Unnamed"} · {scan.commitSha?.slice(0, 8) || scan.id.slice(0, 8)}</option>)}</StyledSelect></label>
           <div className="grid grid-cols-2 gap-2">{(["lite", "deep"] as const).map((value) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => setMode(value)} className={"rounded-md border px-3 py-3 text-left " + (mode === value ? "border-primary/50 bg-primary/5" : "border-border")}><span className="block text-xs font-semibold uppercase">{value}</span><span className="mt-1 block text-[11px] text-muted-foreground">{value === "lite" ? "Quick triage" : "Detailed evidence review"}</span></button>)}</div>
           {selectedScan && <p className="break-all font-mono text-[11px] text-muted-foreground">{selectedScan.branch || "default"} · {selectedScan.findingsCount} {t("findings")}</p>}
           <Button className="w-full" onClick={startRun} disabled={!scanId || starting || loading}><Play className="mr-2 h-3.5 w-3.5" />{starting ? "Preparing run…" : "Start analysis"}</Button>

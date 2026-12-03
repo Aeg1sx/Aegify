@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import Link from "next/link";
 import { GatewayRouteCoordinates } from "@/components/gateway-route-coordinates";
@@ -86,10 +87,10 @@ export function ServiceTopology({ scanId, inventory, coverage, counts }: Props) 
     <div className={styles.mapLayout}>
       <section className={styles.mapPanel} aria-labelledby="topology-title">
         <header className={styles.mapHead}><div><Network aria-hidden size={18}/><h2 id="topology-title">{t("Gateway topology")}</h2></div>
-          <label>{t("Configuration")} <select value={config} onChange={e => changeConfig(e.target.value)}>
+          <label htmlFor={"configuration-" + markerId}>{t("Configuration")} <StyledSelect id={"configuration-" + markerId} aria-label={t("Configuration")} value={config} onChange={e => changeConfig(e.target.value)}>
             <option value="all">{t("All configurations ({count})", { count: model.all.length })}</option>
             {model.all.map((f,i) => <option key={i} value={i}>{f.repositoryId} / {f.path}</option>)}
-          </select></label></header>
+          </StyledSelect></label></header>
         {owners.length ? <>
           <div className={styles.canvas}>
             <div className={styles.columns}><span>{t("Configurations")}</span><span>{t("Upstream repositories / route count")}</span></div>

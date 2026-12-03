@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { dateFormatter } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 import { useEffect, useState } from "react";
@@ -262,7 +263,8 @@ export default function ScansPage() {
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             {t("Auto-refresh")}
-            <select
+            <StyledSelect
+              aria-label={t("Auto-refresh")}
               className="workbench-select min-h-11 text-sm text-foreground"
               value={intervalMs}
               onChange={(event) => {
@@ -280,7 +282,7 @@ export default function ScansPage() {
                   {t(label)}
                 </option>
               ))}
-            </select>
+            </StyledSelect>
           </label>
           <Button
             type="button"

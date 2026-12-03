@@ -1,5 +1,6 @@
 "use client";
 
+import { StyledSelect } from "@/components/ui/styled-select";
 import { useI18n } from "@/components/locale-provider";
 import { Fragment, useState, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
@@ -115,10 +116,10 @@ export default function UploadPage() {
       <div className="grid gap-x-12 gap-y-8 pt-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">
           <label htmlFor="import-project" className="block text-lg font-semibold">{t("Destination project")}</label>
-          <select id="import-project" className="mt-3 block h-11 w-full rounded-md border border-input bg-card px-3 text-sm" disabled={projectState !== "ready" || !projects.length || uploading} value={projectId} onChange={(event) => { setProjectId(event.target.value); setResult(null); }}>
+          <StyledSelect id="import-project" className="mt-3 block h-11 w-full rounded-md border border-input bg-card px-3 text-sm" disabled={projectState !== "ready" || !projects.length || uploading} value={projectId} onChange={(event) => { setProjectId(event.target.value); setResult(null); }}>
             <option value="">{projectState === "loading" ? t("Loading projects…") : t("Select a project")}</option>
             {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          </StyledSelect>
           {projectState === "ready" && !projects.length && <p className="mt-2 text-sm text-muted-foreground">{t("Ask a project administrator for maintainer access, or create a project as a workspace administrator.")}</p>}
           {projectState === "error" && <div role="alert" className="mt-2 flex items-center gap-3 text-sm">{t("Couldn’t load projects.")}<Button type="button" variant="outline" onClick={() => { setProjectState("loading"); setAttempt((value) => value + 1); }}>{t("Retry")}</Button></div>}
 
