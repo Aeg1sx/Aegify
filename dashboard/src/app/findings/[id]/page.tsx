@@ -73,7 +73,9 @@ interface GraphEdge {
 
 interface FindingDetail {
   isCurrent: boolean;
-  permissions?: { canTriage: boolean };
+  permissions?: { canTriage: boolean; canReview?: boolean };
+  exception?: { requester: string; status: string; reason: string; expiresAt: string | null };
+  fixChecks?: { scanId: string; pullRequest: number; verdict: string; reason: string; scan: { commitSha: string } }[];
   workflow?: {
     version: string; scope: "identity" | "observation"; needsReview: boolean;
     status: string; owner: string; dueAt: string | null; priority: string; tags: string;
@@ -351,7 +353,7 @@ function FindingDetailRecord({ id }: { id: string }) {
     setTriageError("");
   };
 
-  const saveTriage = async () => {
+  const saveTriage = async (decision?: "approve" | "reject") => {
     if (!finding?.permissions?.canTriage) return;
     setUpdating(true);
     setTriageError("");
@@ -361,15 +363,16 @@ function FindingDetailRecord({ id }: { id: string }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          status: triageStatus,
-          expectedVersion: triageVersion,
+          ...(decision ? { decision } : { status: triageStatus,
+
           reason: triageReason,
-          expiresAt: triageExpiresAt || null,
+          expiresAt: triageExpiresAt || null }), expectedVersion: triageVersion,
         }),
       });
       if (res.ok) {
+        const result = await res.json();
         await refreshWorkflow("triage");
-        setTriageNotice("Decision saved.");
+        setTriageNotice(t(result.pendingApproval ? "Approval requested" : "Decision saved."));
       } else {
         const error = await res.json();
         setTriageError(error.error || "Triage update failed");
@@ -844,6 +847,18 @@ function FindingDetailRecord({ id }: { id: string }) {
           </dl>}
       </section>
 
+      {finding.exception && <section className="space-y-2 border-t py-3" aria-label={t("Pending exception")}>
+        <h2 className="font-semibold">{t("Pending exception")}</h2>
+        <p>{t(finding.exception.status)} · {finding.exception.reason}</p>
+        {finding.exception.expiresAt && <p>{t("Expires")} · {finding.exception.expiresAt.slice(0, 10)}</p>}
+        {finding.permissions?.canReview && <div className="flex gap-2">
+          <Button disabled={updating} onClick={() => void saveTriage("approve")}>{t("Approve exception")}</Button>
+          <Button variant="outline" disabled={updating} onClick={() => void saveTriage("reject")}>{t("Reject exception")}</Button></div>}
+      </section>}
+      {finding.identity && <section className="space-y-2 border-t py-3"><h2 className="font-semibold">{t("Fix verification")}</h2>
+        <p className="text-sm">{t("Reference this finding in a PR scan upload")} <code>--fix-for {finding.id}</code></p>
+        {(finding.fixChecks || []).map(check => <p key={check.scanId}><Link className="text-primary" href={"/scans/"+check.scanId}>PR #{check.pullRequest} · {check.scan.commitSha.slice(0,12)}</Link> · {t(check.verdict === "detected" ? "Still detected" : check.verdict === "not_detected" ? "Not detected on rescan" : "Inconclusive")} · {t(check.reason)}</p>)}
+      </section>}
       <div className="finding-support">
         <div className="finding-analysis" data-expanded={Boolean((showGraph && graphNodes.length) || llmResult || batchResult)}>
           {!configuration && <ApiContractPanel contexts={finding.apiContractContext || []} scanId={finding.scanId} />}

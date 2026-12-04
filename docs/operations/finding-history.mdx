@@ -270,3 +270,24 @@ and semantic invalidation when rule/model behavior changes remain follow-up work
 These checks establish data continuity and isolation. Detection precision,
 recall and AI review quality require the separate
 [evaluation contract](/analysis/benchmark-evaluation).
+
+## Verify a proposed fix
+
+Upload the baseline report with an explicit project, repository, default branch and revision. Copy the observation ID from **Fix verification** on the finding. In trusted CI, check out the PR head, scan the full repository with the same rules, then run:
+
+```bash
+aegify upload results.sarif --repository "$REPOSITORY" --branch "$PR_BRANCH" \
+  --commit "$PR_HEAD_SHA" --fix-for "$FINDING_ID" --pull-request "$PR_NUMBER"
+```
+
+The project upload credential supplies the branch, repository and full commit SHA. The receipt and the finding show the result for that scan. A matching fingerprint confirms continued detection. Missing files, disabled or filtered rules, and ambiguous changes keep the result inconclusive. After merge, import a complete scan of the merged commit on the default branch to update the baseline.
+
+## Manage exceptions and deadlines
+
+Open **Projects → Finding operations**. Project administrators can set an approval threshold, default remediation days by severity and the escalation interval. To supply defaults across projects, set `AEGIFY_FINDING_POLICY` on the dashboard and source worker, for example `{"approval":"high","days":{"critical":3,"high":14},"escalateAfter":3}`. Each project inherits these values until its administrator saves a project policy. Defaults apply when a tracked finding first appears. Rescans retain its assigned deadline. Set the owner to a project member's email or user ID for personal deadline notices. Unassigned issues and free-form team names route to project administrators.
+
+A protected false-positive or accepted-risk decision requires a current default-branch identity. Its existing status stays active until another project maintainer approves the request. The project queue links pending and expired decisions to their findings. The source worker checks deadlines and exceptions hourly while it is running. It delivers one in-app daily summary per recipient and project, grouped by UTC date. Project administrators receive escalations. The audit log records requests, decisions, expiration and policy changes.
+
+## Inspect service coverage
+
+In **Finding operations**, enter one service, workspace repository ID and optional directory per line. Repeat the service name to include additional sources. The next workspace import records those scopes. Without configured groups, the workspace repository inventory supplies the scopes. In **Service map → Service coverage**, expand a service to see which directories were analyzed, which repository had discovery errors and which contained only gateway declarations. The last complete scan links to a prior recorded run with the same project, repository, branch and scopes. Its revision identifies the scan as supplied by CI.

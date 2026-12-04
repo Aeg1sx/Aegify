@@ -312,3 +312,34 @@ test("workflow migration keeps unique latest metadata, flags conflicts and never
   }
   assert.deepEqual(await db.finding.findMany({ orderBy: { id: "asc" } }), before);
 }, true));
+
+test("protected exceptions need another maintainer, expire without scans, and overdue digests are idempotent", async () => database(async db => {
+  const { maintainFindings } = await import("./finding-maintenance.ts");
+  const f = await fixture(db);
+  const lead = await db.user.create({ data: { email: "lead@example.test" } });
+  const reviewer = await resolvePrincipal(db, lead.id, env);
+  await db.projectMember.create({ data: { projectId: f.project.id, userId: lead.id, role: "admin" } });
+  await db.projectMember.update({ where: { projectId_userId: { projectId: f.project.id, userId: f.user.id } }, data: { role: "maintainer" } });
+  const identity = await db.findingIdentity.update({ where: {id:f.identity.id}, data: {
+    owner: f.user.email!, dueAt: new Date("2099-04-01"), lastSeverity: "critical" } });
+  await db.operationsPolicy.create({ data: { projectId: f.project.id, configuration: JSON.stringify({ approval: "high", escalateAfter: 3 }) } });
+  const requested = await updateFindingWorkflow(db, f.principal, f.first.id, parseFindingWorkflowPatch({
+    expectedVersion: findingWorkflow(f.first, identity).version, status: "accepted_risk", reason: "Reviewed for rollout", expiresAt: "2099-04-02",
+  }), env);
+  assert.equal(requested.workflow.status, "open");
+  const approval = parseFindingWorkflowPatch({ decision: "approve", expectedVersion: requested.workflow.version });
+  await assert.rejects(updateFindingWorkflow(db, f.principal, f.first.id, approval, env), {status:409});
+  await db.findingIdentity.update({ where:{ id:identity.id }, data:{lastSeverity:"high"} });
+  await assert.rejects(updateFindingWorkflow(db, reviewer, f.first.id, approval, env), {status:409});
+  assert.ok(await db.exceptionRequest.findUnique({ where:{ identityId:identity.id } }));
+  await db.findingIdentity.update({ where:{ id:identity.id }, data:{lastSeverity:"critical"} });
+  const accepted = await updateFindingWorkflow(db, reviewer, f.first.id, approval, env);
+  await assert.rejects(updateFindingWorkflow(db, reviewer, f.first.id, approval, env), {status:409});
+  assert.equal(accepted.workflow.status, "accepted_risk");
+  for (const date of ["2099-04-02", "2099-04-02", "2099-04-05", "2099-04-05"]) await maintainFindings(db, new Date(date));
+  assert.equal((await db.findingIdentity.findUniqueOrThrow({where:{id:identity.id}})).status, "open");
+  assert.equal(await db.auditEvent.count({where:{action:"finding.exception.expired"}}), 1);
+  assert.equal(await db.auditEvent.count({where:{action:"finding.exception.approved"}}), 1);
+  const notices = await db.deadlineNotice.findMany({orderBy:{day:"asc"}});
+  assert.deepEqual(notices.map(n => [n.recipient,n.stage]), [[f.user.id,"overdue"],[lead.id,"escalated"]]);
+}));

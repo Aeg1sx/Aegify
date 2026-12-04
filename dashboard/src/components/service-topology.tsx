@@ -147,7 +147,7 @@ export function ServiceTopology({ scanId, inventory, coverage, counts }: Props) 
       </section>
       <aside className={styles.inspector} aria-label={t("Selection details")}>
         <header><FolderGit2 aria-hidden size={20}/><h2>{selected || t("Unassigned routes")}</h2></header>
-        {selected && <><dl className={styles.stats}><div><dt>{t("Scan findings")}</dt><dd>{Object.hasOwn(counts, selected) ? counts[selected] : 0}</dd></div>
+        {selected && <><dl className={styles.stats}><div><dt>{t("Scan findings")}</dt><dd>{Object.hasOwn(counts, selected) ? counts[selected] : stats && stats.analyzedFiles > 0 && !stats.discoveryErrors ? 0 : "—"}</dd></div>
           <div><dt>{t("Files analyzed")}</dt><dd>{stats?.analyzedFiles ?? "—"}</dd></div></dl>
           {Boolean(stats?.discoveryErrors) && <p>{t("{count} discovery errors", {count: stats?.discoveryErrors ?? 0})}</p>}
           <Link className={styles.findingsLink} href={scanFindingsHref(scanId, selected)}>{t("Review findings")} <ArrowUpRight aria-hidden size={15}/></Link></>}

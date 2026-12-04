@@ -266,6 +266,8 @@ def upload(
     repository: Annotated[str, typer.Option("--repository")] = "",
     branch: Annotated[str, typer.Option("--branch")] = "",
     commit: Annotated[str, typer.Option("--commit")] = "",
+    fix_for: Annotated[str, typer.Option("--fix-for", help="Default-branch finding ID")] = "",
+    pull_request: Annotated[int, typer.Option("--pull-request", min=0)] = 0,
 ) -> None:
     """Upload existing SARIF using AEGIFY_UPLOAD_TOKEN; exit 4 on delivery failure."""
     from aegify.reporter.dashboard import MAX_REPORT_BYTES, DashboardUploadError, upload_sarif
@@ -281,6 +283,8 @@ def upload(
             repository=repository,
             branch=branch,
             commit=commit,
+            fix_for=fix_for,
+            pull_request=pull_request,
         )
     except (DashboardUploadError, OSError) as error:
         message = (
@@ -294,6 +298,8 @@ def upload(
         f"[green]Uploaded to dashboard: scan={receipt['scanId']}, "
         f"{receipt['findingsCount']} findings[/green]"
     )
+    if check := receipt.get("fixCheck"):
+        typer.echo(f"Fix verification: {check['verdict']} ({check['reason']})")
 
 
 @app.command()

@@ -99,6 +99,9 @@ export async function POST(request: NextRequest) {
     const receipt = await importSarif(prisma, sarif, {
       projectId, repository, branch, commitSha: reqUrl.searchParams.get("commit") || "",
       actorId: principal.kind === "service" ? principal.actorId : principal.access.userId || "development",
+      ...(reqUrl.searchParams.has("fixFor") || reqUrl.searchParams.has("pullRequest") ? {
+        fixReference: { findingId: reqUrl.searchParams.get("fixFor") || "", pullRequest: Number(reqUrl.searchParams.get("pullRequest")) },
+      } : {}),
       canManageWorkspace,
       authorize: async (tx) => {
         if (principal.kind === "service") {

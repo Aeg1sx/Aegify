@@ -579,3 +579,34 @@ test("gateway configuration excerpts remain outside saved finding snippets and t
   assert.ok(!saved.callChain?.includes(marker));
   assert.deepEqual(JSON.parse(saved.callChain!), [{ filePath: path, line: 3 }]);
 }));
+
+test("PR fix verification is confined to its project, repository, head and analyzed rule scope", async () => identityDatabase(async db => {
+  const project = await db.project.create({data:{name:"Fix checks"}});
+  const context = {...importContext(project.id), repository:"owned/service"};
+  const incoming = (empty: boolean, pathRepo = "service-a") => {
+    const sample = scopedReport({empty,repositoryId:pathRepo});
+    Object.assign(sample.runs[0].properties, {reportingScope:{version:1,executedRules:["DEMO"],withheld:[]}});
+    return sample;
+  };
+  await db.operationsPolicy.create({data:{projectId:project.id,configuration:JSON.stringify({days:{medium:4,high:4,low:4,critical:4}})}});
+  const baseline = await importSarif(db, incoming(false), context);
+  const original = await db.finding.findFirstOrThrow({where:{scanId:baseline.scanId}});
+  const target = { ...context, branch:"feature/change", commitSha:"a".repeat(40), fixReference:{findingId:original.id,pullRequest:17} };
+  assert.ok(original.dueAt);
+  assert.equal((await importSarif(db,incoming(false),target)).fixCheck?.verdict,"detected");
+  assert.equal((await importSarif(db,incoming(true),target)).fixCheck?.verdict,"not_detected");
+  assert.equal((await importSarif(db,incoming(true,"sibling"),target)).fixCheck?.verdict,"inconclusive");
+  const filtered = incoming(true);
+  Object.assign(filtered.runs[0].properties,{evaluatedRules:[],reportingScope:{version:1,executedRules:["DEMO"],withheld:null}});
+  assert.equal((await importSarif(db,filtered,target)).fixCheck?.verdict,"inconclusive");
+  const otherProject = await db.project.create({data:{name:"Unrelated"}});
+  await assert.rejects(importSarif(db,incoming(true),{...target,projectId:otherProject.id}));
+  await assert.rejects(importSarif(db,incoming(true),{...target,repository:"other/service"}));
+  await assert.rejects(importSarif(db,incoming(true),{...target,branch:"main"}));
+  const before = await db.findingIdentity.findUniqueOrThrow({where:{id:original.identityId}});
+  assert.equal(before.absentAt,null);
+  await importSarif(db,incoming(false),context);
+  assert.deepEqual((await db.findingIdentity.findUniqueOrThrow({where:{id:original.identityId}})).dueAt,original.dueAt);
+  await importSarif(db,incoming(true),context);
+  assert.ok((await db.findingIdentity.findUniqueOrThrow({where:{id:original.identityId}})).absentAt);
+}, false));

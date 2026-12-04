@@ -42,7 +42,12 @@ export async function GET(
     where: { AND: [{ id: finding.scan.projectId, archived: false }, projectScope(access, "triager")] }, select: { id: true },
   })) : access.workspaceAdmin;
   const workflow = await readFindingWorkflow(prisma, finding, identity, finding.scan.projectId);
-  return NextResponse.json({ ...finding, identity, workflow, permissions: { canTriage }, apiContractContext }, { headers: { "Cache-Control": "no-store" } });
+  const exception = identity ? await prisma.exceptionRequest.findUnique({ where: { identityId: identity.id } }) : null;
+  const fixChecks = identity ? await prisma.fixCheck.findMany({ where: { identityId: identity.id }, include: {
+    scan: { select: { commitSha: true, createdAt: true } } }, orderBy: [{ scan: { createdAt: "desc" } }, { scanId: "desc" }], take: 20 }) : [];
+  const canReview = canTriage && exception && exception.requester !== (access.userId || "development") && Boolean(await prisma.project.findFirst({
+    where: { AND: [{ id: finding.scan.projectId! }, projectScope(access, "maintainer")] }, select: { id: true } }));
+  return NextResponse.json({ ...finding, identity, workflow, exception, fixChecks, permissions: { canTriage, canReview }, apiContractContext }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PATCH(

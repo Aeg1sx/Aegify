@@ -25,6 +25,8 @@ model Project {
   // Preserve the deployed ownership constraint: transfer ownership before deletion.
   user   User?   @relation(fields: [userId], references: [id], onDelete: NoAction)
 
+  operationsPolicy OperationsPolicy?
+  deadlineNotices DeadlineNotice[]
   scans Scan[]
   findingIdentities FindingIdentity[]
   members ProjectMember[]
@@ -70,6 +72,8 @@ model Scan {
   scanJob ScanJob?
   gatewayInventory ScanGatewayInventory?
   repositoryCoverage ScanRepositoryCoverage[]
+  fixChecks FixCheck[]
+  serviceCoverage ServiceCoverage[]
 
   @@index([createdAt])
   @@index([repository])
@@ -302,9 +306,14 @@ model FindingIdentity {
 
   project      Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
   triageEvents FindingTriageEvent[]
+  exceptionRequest ExceptionRequest?
+  fixChecks FixCheck[]
+  deadlineNotices DeadlineNotice[]
 
   @@unique([projectId, fingerprint])
   @@index([projectId, status])
+  @@index([triageExpiresAt])
+  @@index([absentAt, status, dueAt])
   @@index([lastSeenScanId])
   @@index([projectId, repositoryId, modulePath, ruleId])
 }
@@ -779,4 +788,56 @@ model AuthRateLimit {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+model FixCheck {
+  scanId String
+  identityId String
+  pullRequest Int
+  verdict String
+  reason String
+  scan Scan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  identity FindingIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  @@id([scanId, identityId])
+  @@index([identityId, pullRequest])
+}
+
+model ExceptionRequest {
+  identityId String @id
+  requester String
+  evidence String
+  revision Int
+  status String
+  reason String
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  identity FindingIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+}
+
+model DeadlineNotice {
+  projectId String
+  identityId String
+  recipient String
+  day String
+  stage String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  identity FindingIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  @@id([projectId, recipient, day, identityId])
+}
+
+model ServiceCoverage {
+  scanId String
+  name String
+  scopeDigest String
+  state String
+  details String
+  scan Scan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  @@id([scanId, name])
+  @@index([scopeDigest, state])
+}
+
+model OperationsPolicy {
+  projectId String @id
+  configuration String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
