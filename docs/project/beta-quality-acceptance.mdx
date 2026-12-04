@@ -18,7 +18,7 @@ The local production build passed **757 Chrome checks and 158 HTTP/CLI checks**.
 
 The Python code-input update scored **88.65% precision and 98.45% recall** across 1,230 public OWASP labels. It cleared six false positives and retained all 445 true positives. All outcomes agreed across two runs of the installed wheel. A local replay of the new CI checks matched the expected source locations on 13 controls and reproduced the grades on all three saved AI reviews. [Python code inputs](/analysis/rule-authoring#python-code-inputs) · [Saved review evaluation](/analysis/benchmark-evaluation)
 
-The Worker Preview comparison exercised 67 environment selections in 42 manifests against Wrangler 4.166.0’s configuration reader and Preview request builder. The candidate recovered 17 missed advisories. All 25 clean cases stayed clear, and a second installed process reproduced the first report byte for byte. Tests also cover withholding raw configuration in quick, deep and source-assisted AI prompts. [Worker Preview audit](/analysis/cloudflare-configuration#compare-a-worker-preview-with-its-target)
+Worker Preview tests cover shared bindings, plaintext variables and the omission of raw configuration from AI review prompts. [Worker Preview audit](/analysis/cloudflare-configuration#compare-a-worker-preview-with-its-target)
 
 The earlier import update passed 720 Chrome checks and 158 HTTP/CLI checks. A malformed file produced a local validation message with zero upload requests. A successful HTTP response missing a scan ID exposed a link to scan history. A real import displayed the saved partial scan, its destination and its zero findings. The browser opened that record by keyboard and checked the receipt at four widths from 320 to 1440 pixels and in desktop dark mode. [Import workflow and screenshots](/operations/finding-history#import-a-scan)
 
@@ -70,7 +70,7 @@ The installed scanner wheel flagged the changed directory comparison in three hi
 
 The finding report pairs the current triage decision with the selected scan's saved evidence, including on historical and branch-only records. The Markdown download checks the version the reviewer saw. The local production build passed 344 Chrome checks and 158 HTTP/CLI checks. The print test extracted the decision and evidence ID from a one-page A4 report, and the last source line and evidence ID from a three-page version. Both used synthetic data. [Finding report](/operations/finding-history#read-and-export-a-finding-report)
 
-The storage-binding audit agreed with Wrangler 4.166.0 on 29 synthetic manifests. Ten produced an advisory at the expected line and 19 stayed clean. The comparison used Wrangler’s configuration reader for 58 environment selections and its local-development binding builder. The resulting SARIF omits resource identifiers. [Cloudflare configuration audit](/analysis/cloudflare-configuration#follow-a-shared-storage-target)
+The storage-binding tests cover shared development resources, source locations and redaction of resource identifiers in SARIF. [Cloudflare configuration audit](/analysis/cloudflare-configuration#follow-a-shared-storage-target)
 
 The overview now links the highest-priority finding directly to its source record. Chrome checks covered 320-, 390-, 820- and 1440-pixel widths, keyboard navigation and the responsive configuration evidence view. Model review checks exercised current verdicts and both states of the older false-positive flag. [Review queue and screenshots](/operations/finding-history#open-the-next-finding)
 
