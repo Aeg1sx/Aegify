@@ -1275,6 +1275,16 @@ class _JavaExtractor(_BaseExtractor):
                 params, parameter_types, defaults, variadic = self._extract_java_param_details(
                     method_node, source
                 )
+                formal = method_node.child_by_field_name("parameters")
+                parameter_lines = (
+                    {
+                        self._node_text(name, source): name.start_point[0] + 1
+                        for param in formal.named_children
+                        if (name := param.child_by_field_name("name")) is not None
+                    }
+                    if formal is not None
+                    else {}
+                )
                 method_annotations = self._extract_java_annotations(method_node, source)
                 return_node = method_node.child_by_field_name("type")
                 method = FunctionDef(
@@ -1288,6 +1298,7 @@ class _JavaExtractor(_BaseExtractor):
                     parameter_defaults=defaults,
                     variadic=variadic,
                     return_type=(self._node_text(return_node, source) if return_node else ""),
+                    parameter_lines=parameter_lines,
                     decorators=method_annotations,
                     is_method=True,
                     class_name=class_name,

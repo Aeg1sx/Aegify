@@ -16,6 +16,7 @@ STATEMENT_METHODS = frozenset(
     {"execute", "executeQuery", "executeUpdate", "executeLargeUpdate", "addBatch"}
 )
 JDBC_METHODS = CONNECTION_METHODS | STATEMENT_METHODS
+_MODELED = JDBC_METHODS | {"addValue"}
 _REQUESTS = {"javax.servlet.http.HttpServletRequest", "jakarta.servlet.http.HttpServletRequest"}
 _INPUTS = {
     "getParameter": 1,
@@ -97,6 +98,7 @@ class _Value:
     sql: bool = False
     origins: frozenset[int] = frozenset()
     constructions: frozenset[str] = frozenset()
+    parameters: frozenset[str] = frozenset()
 
 
 def _literal_fields(body: Node, types: dict[str, str]) -> dict[str, Node]:
@@ -204,7 +206,7 @@ class _Method:
                 self.record_write(current, body)
             elif current.type == "update_expression":
                 self.changed.add(_text(current.named_child(0)))
-            elif current.type == "method_invocation" and _operand(current, "name") in JDBC_METHODS:
+            elif current.type == "method_invocation" and _operand(current, "name") in _MODELED:
                 self.calls.append(current)
             pending.extend((child, scope) for child in current.named_children)
 
@@ -276,7 +278,10 @@ class _Method:
                     return _Value()
                 return self.value(last.child_by_field_name("right"), budget)
             if binding.parameter:
-                return _Value(origins=frozenset({binding.declared.start_point[0] + 1}))
+                return _Value(
+                    origins=frozenset({binding.declared.start_point[0] + 1}),
+                    parameters=frozenset({_text(node)}),
+                )
             return self.value(binding.value, budget)
         if node.type == "parenthesized_expression":
             return self.value(node.named_child(0), budget)
@@ -287,6 +292,7 @@ class _Method:
                 left.sql or right.sql,
                 left.origins | right.origins,
                 left.constructions | right.constructions | {"concatenation"},
+                left.parameters | right.parameters,
             )
         if node.type == "method_invocation":
             binding = self.binding(node.child_by_field_name("object"))
@@ -302,7 +308,8 @@ class _Method:
                 and self.types.get(_text(receiver)) == "java.net.URLDecoder"
                 and _text(receiver).split(".")[0] not in self.bindings
             ):
-                return _Value(origins=self.value(args.named_child(0), budget).origins)
+                decoded = self.value(args.named_child(0), budget)
+                return _Value(origins=decoded.origins, parameters=decoded.parameters)
             if (
                 binding
                 and binding.type_name in _REQUESTS
@@ -346,8 +353,13 @@ class _Method:
         values = [c for c in args.named_children if c.type not in {"line_comment", "block_comment"}]
         if not consumed or consumed > len(values):
             return _Value()
-        origins = frozenset().union(*(self.value(arg, budget).origins for arg in values[:consumed]))
-        return _Value(True, origins, frozenset({"format_call"}))
+        substitutions = [self.value(arg, budget) for arg in values[:consumed]]
+        return _Value(
+            True,
+            frozenset().union(*(v.origins for v in substitutions)),
+            frozenset({"format_call"}),
+            frozenset().union(*(v.parameters for v in substitutions)),
+        )
 
     def receiver_type(self, node: Node | None, depth: int = 0) -> str:
         if node is None or depth >= 6:
@@ -366,7 +378,99 @@ class _Method:
             return binding.type_name
         return ""
 
-    def query(self, call: Node) -> QueryExpression | None:
+    def bound_parameters(self, call: Node) -> list[str]:
+        decl = call.parent
+        if (
+            decl is None
+            or decl.type != "variable_declarator"
+            or decl.child_by_field_name("value") != call
+        ):
+            return []
+        statement = decl.parent
+        if (
+            statement is None
+            or self.types.get(_operand(statement, "type")) != "java.sql.PreparedStatement"
+        ):
+            return []
+        names: set[str] = set()
+        stmt = statement.next_named_sibling
+        for _ in range(32):
+            if stmt is None or stmt.type != "expression_statement":
+                break
+            setter = stmt.named_child(0)
+            if (
+                setter is None
+                or setter.type != "method_invocation"
+                or _operand(setter, "name") not in {"setString", "setObject", "setInt", "setLong"}
+            ):
+                break
+            handle = self.binding(setter.child_by_field_name("object"))
+            args = setter.child_by_field_name("arguments")
+            if (
+                not handle
+                or handle.declared != decl
+                or args is None
+                or args.named_child_count != 2
+                or args.named_children[0].type != "decimal_integer_literal"
+            ):
+                break
+            value = args.named_children[1]
+            binding = self.binding(value)
+            if binding and binding.parameter:
+                names.add(_text(value))
+            stmt = stmt.next_named_sibling
+        return sorted(names)
+
+    def fieldless_value(self, call: Node) -> QueryExpression | None:
+        owner = _operand(call, "object")
+        args = call.child_by_field_name("arguments")
+        if (
+            self.types.get(owner) != "org.apache.ofbiz.entity.condition.EntityConditionUtils"
+            or owner.split(".")[0] in self.bindings
+            or args is None
+            or args.named_child_count != 4
+        ):
+            return None
+        buffer, field, value, _ = args.named_children
+        binding = self.binding(value)
+        if binding:
+            declared = (
+                binding.declared.parent
+                if binding.declared.type == "variable_declarator"
+                else binding.declared
+            )
+            if binding.type_name in {
+                "java.lang.String",
+                "java.lang.Integer",
+                "java.lang.Long",
+                "java.lang.Float",
+                "java.lang.Double",
+            } or (
+                declared
+                and _operand(declared, "type")
+                in {"byte", "short", "int", "long", "float", "double"}
+            ):
+                return None
+            if binding.value is not None and binding.value.type in {
+                "string_literal",
+                "decimal_integer_literal",
+            }:
+                return None
+        if (
+            self.receiver_type(buffer) != "java.lang.StringBuilder"
+            or field.type != "null_literal"
+            or value.type not in {"identifier", "field_access"}
+        ):
+            return None
+        return QueryExpression(
+            state="constructed",
+            has_sql=True,
+            selection="ofbiz_fieldless_value",
+            constructions=["fieldless SQL value rendering"],
+            origin_lines=[value.start_point[0] + 1],
+        )
+
+    def selects_jdbc_text(self, call: Node) -> bool:
         receiver = self.receiver_type(call.child_by_field_name("object"))
         expected = (
             "java.sql.Connection"
@@ -374,7 +478,18 @@ class _Method:
             else "java.sql.Statement"
         )
         args = call.child_by_field_name("arguments")
-        if receiver != expected or args is None:
+        return (
+            _operand(call, "name") in JDBC_METHODS
+            and receiver == expected
+            and args is not None
+            and bool(args.named_child_count)
+        )
+
+    def query(self, call: Node) -> QueryExpression | None:
+        if _operand(call, "name") == "addValue":
+            return self.fieldless_value(call)
+        args = call.child_by_field_name("arguments")
+        if not self.selects_jdbc_text(call) or args is None:
             return None
         first = next(
             (
@@ -397,15 +512,15 @@ class _Method:
                 selection="first_positional",
                 constructions=sorted(value.constructions),
                 origin_lines=sorted(value.origins),
+                text_parameters=sorted(value.parameters),
+                bound_parameters=self.bound_parameters(call),
             )
         return None
 
 
 def annotate(ast: FileAST, root: Node) -> None:
     sites = {
-        (call.line, call.column, call.callee): call
-        for call in ast.calls
-        if call.callee in JDBC_METHODS
+        (call.line, call.column, call.callee): call for call in ast.calls if call.callee in _MODELED
     }
     if not sites or root.has_error:
         return
@@ -429,6 +544,7 @@ def annotate(ast: FileAST, root: Node) -> None:
                         (call.start_point[0] + 1, call.start_point[1], _operand(call, "name"))
                     )
                     if site is not None:
+                        site.jdbc_sql_argument = method.selects_jdbc_text(call)
                         site.query_expression = method.query(call)
                         if (
                             site.query_expression

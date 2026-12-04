@@ -282,6 +282,40 @@ aegify upload results.sarif --repository "$REPOSITORY" --branch "$PR_BRANCH" \
 
 The trusted upload job supplies the branch, repository and full commit SHA. For a workspace containing multiple repositories, assign distinct repository IDs in the manifest. A single-repository report uses repository-relative source paths across CI checkout directories. The receipt and the finding show the result for that scan. A matching fingerprint confirms continued detection. Missing files, disabled or filtered rules, and ambiguous changes keep the result inconclusive. After merge, import a complete scan of the merged commit on the default branch to update the baseline.
 
+### Automatically check findings in changed files
+
+Use `aegify ci-fix-check .` in trusted GitHub PR and GitLab MR pipelines where the scanner is installed outside the source checkout. Set `AEGIFY_PROJECT_ID`, `AEGIFY_DASHBOARD_URL` and a project-scoped `AEGIFY_UPLOAD_TOKEN`. The default-branch repository scan at the merge base must already be uploaded under the same repository identifier. Pass `--repository` if the identifier differs from the provider's project path. This mode supports a single repository, uses the scanner defaults, and runs a full static scan.
+
+In a GitHub Actions `pull_request` job, use these steps. Run the credentialed job only for trusted changes. Keep checkout credentials out of the source tree.
+
+```yaml
+steps:
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+      fetch-depth: 0
+      persist-credentials: false
+  - run: aegify ci-fix-check .
+    env:
+      AEGIFY_PROJECT_ID: ${{ vars.AEGIFY_PROJECT_ID }}
+      AEGIFY_DASHBOARD_URL: ${{ vars.AEGIFY_DASHBOARD_URL }}
+      AEGIFY_UPLOAD_TOKEN: ${{ secrets.AEGIFY_UPLOAD_TOKEN }}
+```
+
+For GitLab, configure the same project variables and run a source-branch MR pipeline on a runner with the trusted scanner installed. A merged-results checkout fails revision verification.
+
+```yaml
+aegify-fix-check:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - aegify ci-fix-check .
+```
+
+The job verifies the checkout before and after the scan, reads changed paths from Git, and prints the verdict counts for the exact source SHA. Each new push gets a separate job result. Exit 1 indicates a matching finding, 3 an incomplete check, and 4 an invalid checkout or upload error. A zero-candidate result covers zero previous findings. Deleted or renamed paths remain inconclusive. The single-finding upload above also supports workspace reports.
+
 ## Manage exceptions and deadlines
 
 Open **Projects → Finding operations**. Project administrators can set an approval threshold, default remediation days by severity and the escalation interval. To supply defaults across projects, set `AEGIFY_FINDING_POLICY` on the dashboard and source worker, for example `{"approval":"high","days":{"critical":3,"high":14},"escalateAfter":3}`. Each project inherits these values until its administrator saves a project policy. Defaults apply when a tracked finding first appears. Rescans retain its assigned deadline. Set the owner to a project member's email or user ID for personal deadline notices. Unassigned issues and free-form team names route to project administrators.

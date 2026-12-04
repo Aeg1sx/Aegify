@@ -41,13 +41,20 @@ def identity(report: dict[str, Any]) -> str:
             "implementation": provenance["implementation"],
             "config": provenance["config_digest"],
             "outcomes": report["outcomes_digest"],
+            "changed_files": provenance.get("changed_files", []),
             "evaluation": report.get("evaluation", "owned"),
         }
     )
 
 
 def measure(
-    kind: str, target: Path, labels: Path, *, repeats: int = 10, timeout: int = 300
+    kind: str,
+    target: Path,
+    labels: Path,
+    *,
+    repeats: int = 10,
+    timeout: int = 300,
+    changed_files: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     if kind not in {"owned", "owasp-python", "owasp-java"}:
         raise ValueError("unsupported performance corpus")
@@ -74,6 +81,8 @@ def measure(
                 "--output",
                 str(path),
             ]
+            for name in changed_files:
+                command.extend(["--changed-file", name])
             start = time.monotonic()
             process = None
             timed_out = False
@@ -116,6 +125,8 @@ def measure(
                 report = parse_json_object(read_regular_file(path, limit=64 * 1024 * 1024))
                 if report["analysis_status"] != "completed" or report["analysis_gaps"]:
                     raise ValueError("analysis_incomplete")
+                if changed_files and not report.get("evaluation_complete"):
+                    raise ValueError("changed_scope_incomplete")
                 if reference is None:
                     reference = report
                 if identity(report) != identity(reference):
@@ -146,6 +157,16 @@ def measure(
         "timeout_seconds": timeout,
         "samples": samples,
         "reference_identity": identity(reference) if reference else None,
+        "paired_input_identity": json_digest(
+            {
+                "source": reference.get("source_digest"),
+                "labels": reference.get("ground_truth_digest"),
+                "config": reference["provenance"]["config_digest"],
+                "implementation": reference["provenance"]["implementation"],
+            }
+        )
+        if reference
+        else None,
         "provenance": reference["provenance"] if reference else None,
         "evaluation_complete": reference.get("evaluation_complete") if reference else None,
         "statistics": {
@@ -174,7 +195,22 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--changed-file",
+        action="append",
+        default=[],
+        help="Also measure the PR file-scan entry point on this relative path",
+    )
+    parser.add_argument("--max-p95-seconds", type=float)
+    parser.add_argument("--max-rss-mib", type=float)
     args = parser.parse_args()
+    if args.changed_file and args.kind != "owned":
+        parser.error("paired file scans require the owned benchmark")
+    if any(
+        x is not None and (not math.isfinite(x) or x <= 0)
+        for x in [args.max_p95_seconds, args.max_rss_mib]
+    ):
+        parser.error("performance budgets must be positive finite numbers")
     root = args.target if args.target.is_dir() else args.target.parent
     if (
         args.output.resolve().is_relative_to(root.resolve())
@@ -185,7 +221,9 @@ def main() -> None:
         if args.kind == "owned":
             from aegify.quality.benchmark_runner import run_owned_benchmark
 
-            report = run_owned_benchmark(args.target, args.labels).model_dump(mode="json")
+            report = run_owned_benchmark(
+                args.target, args.labels, changed_files=tuple(args.changed_file)
+            ).model_dump(mode="json")
         else:
             from aegify.quality.owasp_runner import run_owasp
 
@@ -194,6 +232,42 @@ def main() -> None:
         report = measure(
             args.kind, args.target, args.labels, repeats=args.repeats, timeout=args.timeout
         )
+        scopes = [report]
+        if args.changed_file:
+            changed = measure(
+                args.kind,
+                args.target,
+                args.labels,
+                repeats=args.repeats,
+                timeout=args.timeout,
+                changed_files=tuple(args.changed_file),
+            )
+            if (
+                not report["paired_input_identity"]
+                or report["paired_input_identity"] != changed["paired_input_identity"]
+            ):
+                changed["valid"] = False
+                changed["error"] = "paired_inputs_changed"
+            report["changed_scope"] = changed
+            scopes.append(changed)
+        report["budgets"] = {
+            "scan_p95_seconds": args.max_p95_seconds,
+            "peak_rss_mib": args.max_rss_mib,
+        }
+        for scope in scopes:
+            stats = scope["statistics"]
+            scope["within_budget"] = bool(
+                stats
+                and (
+                    args.max_p95_seconds is None
+                    or stats["scan_seconds"]["p95_nearest_rank"] <= args.max_p95_seconds
+                )
+                and (
+                    args.max_rss_mib is None
+                    or stats["peak_rss_self_bytes"]["max"] <= args.max_rss_mib * 1024**2
+                )
+            )
+        report["valid"] = all(scope["valid"] and scope["within_budget"] for scope in scopes)
     write_report(args.output, json.dumps(report, indent=2))
     raise SystemExit(0 if args.worker or report["valid"] else 1)
 

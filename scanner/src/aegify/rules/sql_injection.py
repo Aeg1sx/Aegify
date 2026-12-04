@@ -160,6 +160,11 @@ class SQLStringConcatRule(SecurityRule):
                     if facts.uncertainties
                     else ""
                 )
+                detail = ""
+                if facts.text_parameters:
+                    detail += f" SQL text parameters: {', '.join(facts.text_parameters)}."
+                if facts.bound_parameters:
+                    detail += f" Separately bound values: {', '.join(facts.bound_parameters)}."
                 findings.append(
                     self._create_finding(
                         file_path=ast.file_path,
@@ -171,7 +176,7 @@ class SQLStringConcatRule(SecurityRule):
                             f"with unresolved values (selected {facts.selection}; "
                             f"value origins: {origin}). "
                             "Use bound parameters for data values. Static construction candidate; "
-                            f"input trust and database binding require review.{uncertainty}"
+                            f"input trust and database binding require review.{uncertainty}{detail}"
                         ),
                     )
                 )

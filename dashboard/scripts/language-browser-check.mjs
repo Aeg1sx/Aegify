@@ -13,6 +13,8 @@ export async function checkDashboardLanguages(browser, origin, sessions, db, pro
       files: [{repository_id: "edge", path: "deploy/kong.yaml", sha256: "e".repeat(64), diagnostics: [], routes: [{
         schema_path: "kong.3.0", document: 1, line: 4, route_name: "orders", status: "resolved",
         reason: "manifest_service_name", repository_ids: ["Settings"], coordinates: {
+          external_hosts: ["edge.example.test"], methods: ["GET"], upstream_paths: ["/v1/**"],
+          handlers: [{method:"GET", path:"/v1/orders", module_path:"src/Orders.java", line:30}],
           upstream_host: "orders.internal.example", host_status: "recorded", api_paths: ["/Settings/orders"], withheld_paths: 0, truncated_paths: 0,
         },
       }]}],
@@ -66,6 +68,9 @@ export async function checkDashboardLanguages(browser, origin, sessions, db, pro
     await text("게이트웨이 경로와 연결된 업스트림 저장소");
     await text("업스트림 호스트");
     await text("orders.internal.example");
+    await text("edge.example.test");
+    await text("전달 경로 패턴");
+    await text("src/Orders.java:30");
     await text("/Settings/orders");
     await open("/audit?actor=Settings&action=locale.fixture");
     await text("감사 로그");

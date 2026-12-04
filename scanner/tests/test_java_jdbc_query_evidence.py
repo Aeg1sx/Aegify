@@ -264,3 +264,41 @@ def test_uncertain_or_overwritten_writes_do_not_supply_evidence(tmp_path, writes
         "interface Decoder { String decode(String s, String charset); }",
     )
     assert not findings
+
+
+def test_controller_service_and_dao_report_only_dynamic_sql_text(tmp_path):
+    from pathlib import Path
+
+    from aegify.scanner.engine import ScanEngine
+
+    for file in (Path(__file__).parent / "fixtures" / "java_jdbc_flow").glob("*.java"):
+        (tmp_path / file.name).write_bytes(file.read_bytes())
+    result = ScanEngine().scan(tmp_path)
+    assert result.status == "completed"
+    flows = [finding.taint_flow for finding in result.findings if finding.rule_id == "AEG-SQL-001"]
+    assert len(flows) == 1
+    assert [(Path(step.file_path).name, step.line) for step in flows[0].path] == [
+        ("Controller.java", 8),
+        ("CatalogService.java", 7),
+        ("CatalogDao.java", 9),
+        ("CatalogDao.java", 11),
+    ]
+
+
+def test_fieldless_rendering_requires_qualified_helper_and_buffer(tmp_path):
+    import networkx as nx
+
+    for package, second, buffer, expected in (
+        ("org.apache.ofbiz.entity.condition", "null", "StringBuilder", 1),
+        ("org.example", "null", "StringBuilder", 0),
+        ("org.apache.ofbiz.entity.condition", "field", "StringBuilder", 0),
+        ("org.apache.ofbiz.entity.condition", "null", "Buffer", 0),
+    ):
+        path = tmp_path / "A.java"
+        path.write_text(
+            f"package {package}; class A {{ void build({buffer} buf, Object field,"
+            f" Object value,Object params) {{EntityConditionUtils.addValue(buf,{second},"
+            "value,params);}}"
+        )
+        ast = ASTParser().parse_file(path)
+        assert len(SQLStringConcatRule().evaluate([ast], nx.DiGraph(), [])) == expected

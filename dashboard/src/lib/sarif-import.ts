@@ -190,6 +190,7 @@ interface SARIFReport {
       };
     }>;
     properties?: {
+      fixChange?: unknown;
       artifactPathEncoding?: unknown;
       analysisStatus?: unknown;
       analysisGaps?: unknown;
@@ -264,6 +265,7 @@ function artifactSourcePath(uri: unknown, encoding: unknown): string {
   return path;
 }
 export interface ImportReceipt {
+  fixChecks?: { head: string; detected: number; not_detected: number; inconclusive: number };
   fixCheck?: FixVerdict;
   gatewayInventory?: GatewaySummary;
   scanId: string;
@@ -272,6 +274,7 @@ export interface ImportReceipt {
   baseline: Record<string, number>;
 }
 export interface ImportContext {
+  autoFixPr?: number;
   fixReference?: FixReference;
   projectId: string | null;
   repository: string;
@@ -365,6 +368,25 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
     if (reference && (!projectId || !branch || isDefaultBranch || !repository || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(commitSha) ||
       !Number.isSafeInteger(reference.pullRequest) || reference.pullRequest < 1 || reference.pullRequest > 2147483647 ||
       !/^[A-Za-z0-9_-]{1,128}$/.test(reference.findingId))) throw new SarifValidationError("Fix verification needs a finding, PR number, repository, feature branch and full commit SHA.");
+    const auto = context.autoFixPr;
+    let changedPaths: string[] = [];
+    let baseScanId = "";
+    if (auto !== undefined) {
+      const change = run.properties?.fixChange as {head?: unknown; base?: unknown; paths?: unknown} | undefined;
+      if (!project || !repository || !branch || isDefaultBranch || reference || !Number.isSafeInteger(auto) || auto < 1 || auto > 2147483647 ||
+          !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commitSha) || change?.head !== commitSha ||
+          typeof change?.base !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(change.base) ||
+          !Array.isArray(change.paths) || change.paths.length > 500 ||
+          !change.paths.every((p): p is string => typeof p === "string" && p.length > 0 && p.length <= 1024 && relativeIdentityPath(p) === p))
+        throw new SarifValidationError("Invalid automatic PR verification context.");
+      changedPaths = [...new Set(change.paths as string[])];
+      const baseline = await tx.scan.findFirst({ where: { projectId, repository, branch: project.defaultBranch, commitSha: change.base, status: "completed" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } });
+      if (!baseline) throw new SarifValidationError("Upload the default-branch scan at the merge base before checking this change.");
+      const event = await tx.auditEvent.findFirst({ where: { projectId, targetId: baseline.id, action: "scan.import.finished" }, select: { details: true } });
+      const coverage = event && JSON.parse(event.details)?.coverage;
+      if (coverage?.scope !== "repository" || !(coverage.rules > 0)) throw new SarifValidationError("The merge-base scan must cover the repository.");
+      baseScanId = baseline.id;
+    }
     const original = reference && projectId ? await tx.finding.findFirst({
       where: { id: reference.findingId, identityId: { not: "" }, scan: { projectId, repository, branch: project!.defaultBranch } },
       select: { identityId: true, fingerprint: true, ruleId: true, repositoryId: true, modulePath: true, filePath: true },
@@ -836,6 +858,29 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
       const result = verifyFix(original, scanHealth, findings);
       await tx.fixCheck.create({ data: { scanId: scan.id, identityId: fixIdentity.id, pullRequest: reference.pullRequest, ...result } });
       receipt.fixCheck = result;
+    }
+    if (auto !== undefined) {
+      const sites = changedPaths.length ? await tx.finding.findMany({
+        where: { scanId: baseScanId, repositoryId: "", OR: [{ modulePath: { in: changedPaths } }, { modulePath: "" }] },
+        select: { identityId: true, fingerprint: true, repositoryId: true, modulePath: true, ruleId: true, filePath: true },
+        take: 2001,
+      }) : [];
+      if (sites.length > 2000) throw new SarifValidationError("Too many changed finding occurrences for one verification.");
+      const checks = { head: commitSha, detected: 0, not_detected: 0, inconclusive: 0 };
+      const selected = new Map(sites.filter(site => site.identityId && site.modulePath).map(site => [site.identityId, site]));
+      checks.inconclusive = sites.filter(site => !site.identityId || !site.modulePath).length;
+      const byPath = new Map<string, typeof findings>();
+      for (const finding of findings) {
+        const list = byPath.get(finding.modulePath);
+        if (list) list.push(finding); else byPath.set(finding.modulePath, [finding]);
+      }
+      const rows = [...selected.values()].map(site => {
+        const result = verifyFix(site, scanHealth, byPath.get(site.modulePath) || []);
+        checks[result.verdict]++;
+        return { scanId: scan.id, identityId: site.identityId, pullRequest: auto, ...result };
+      });
+      if (rows.length) await tx.fixCheck.createMany({ data: rows });
+      receipt.fixChecks = checks;
     }
     const coverageRows = serviceCoverage(scanHealth, policy?.services || [], gatewayFiles);
     if (coverageRows.length) await tx.serviceCoverage.createMany({ data: coverageRows.map(row => ({ ...row, scanId: scan.id })) });

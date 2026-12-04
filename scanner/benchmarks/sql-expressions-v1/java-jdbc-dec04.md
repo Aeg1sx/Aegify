@@ -32,3 +32,11 @@ For each product in the selection manifest, fetch its source file from the speci
 aegify scan /tmp/java-products/original --no-llm -o json -f original.json
 aegify scan /tmp/java-products/fixed --no-llm -o json -f fixed.json
 ```
+
+## Controller to JDBC follow-up
+
+The three-file Spring regression follows the request parameter on Controller.java line 8 through CatalogService.java line 7 and CatalogDao.java line 9 to the SQL-text operand at line 11. The second statement in the same method binds the same value to a placeholder. It produces no SQL flow. The recorded code path is static evidence.
+
+On the previously evaluated public patch files, the fieldless OFBiz helper call on line 225 now produces a structural advisory on the original only. The known helper can escape strings and directly render other objects when field metadata is absent. The advisory identifies that decision and leaves source trust unresolved. Velocity still reports the original and repaired sites. The original uses both `columnNames` and `templateName` in query text. After repair only `columnNames` remains in text, while `templateName` is bound separately. Gravitino continues to report the original site only.
+
+Two additional products were selected before this follow-up implementation. Each run analyzed the frozen Java files in isolation. Fineract's original JDBC-template filter site was missed by both versions. The two integer-only Roller sites remained clear on each revision. These cases do not establish a recall gain on the independent products. The manifest contains the exact commits, file digests, target lines and outcomes. [Additional source sites](additional-jdbc-sites.json)

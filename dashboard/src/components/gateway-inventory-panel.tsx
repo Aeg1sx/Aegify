@@ -18,6 +18,8 @@ export const gatewayReasons: Record<GatewayRouteReview["reason"], string> = {
   ambiguous_service_ref: "Service reference has multiple matches",
   conflicting_service_ref: "Route contains conflicting service references",
   conflicting_service_destination: "Service declares conflicting destinations",
+  pool_manifest_owner: "Upstream targets share a repository",
+  pool_multiple_owners: "Upstream targets span repositories",
   kong_upstream_pool: "Kong Upstream pool membership needs review",
 };
 const fileIssues: Record<string, string> = {

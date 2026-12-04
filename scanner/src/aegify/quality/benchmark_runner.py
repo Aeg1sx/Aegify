@@ -27,7 +27,11 @@ def benchmark_root(target: Path) -> Path:
 
 
 def run_owned_benchmark(
-    target: Path, ground_truth: Path, *, line_tolerance: int = 3
+    target: Path,
+    ground_truth: Path,
+    *,
+    line_tolerance: int = 3,
+    changed_files: tuple[str, ...] = (),
 ) -> BenchmarkReport:
     """Analyze static input using trusted defaults and bind every consumed input."""
     if line_tolerance < 0:
@@ -40,6 +44,24 @@ def run_owned_benchmark(
     # A single-file scan can still consume auxiliary inputs beside that file.
     # Bind the complete enclosing directory in both modes.
     source_digest = digest_source_tree(root)
+    if changed_files:
+        if not target.is_dir() or len(set(changed_files)) != len(changed_files):
+            raise ValueError("changed files need a directory and unique source paths")
+        for name in changed_files:
+            path = Path(name)
+            if (
+                path.is_absolute()
+                or ".." in path.parts
+                or path.as_posix() != name
+                or (root / path).resolve() != root / path
+                or not (root / path).is_file()
+            ):
+                raise ValueError("changed file must be a regular repository-relative source")
+        manifest = manifest.model_copy(
+            update={
+                "expected": [case for case in manifest.expected if case.file_path in changed_files]
+            }
+        )
     line_counts: dict[str, int] = {}
     for relative in sorted({item.file_path for item in manifest.expected}):
         source = root / relative
@@ -63,7 +85,11 @@ def run_owned_benchmark(
     engine = ScanEngine(config=config)
     effective_config = config.model_dump(mode="json", exclude={"anthropic_api_key"})
     implementation = implementation_manifest(engine)
-    result = engine.scan(target)
+    result = (
+        engine.scan_files(root, [root / name for name in changed_files])
+        if changed_files
+        else engine.scan(target)
+    )
     if digest_source_tree(root) != source_digest:
         raise ValueError("benchmark corpus changed during analysis")
     if read_regular_file(ground_truth, limit=4 * 1024 * 1024) != label_bytes:
@@ -88,7 +114,7 @@ def run_owned_benchmark(
     report.analysis_gaps = result.analysis_gaps
     report.missing_rules = sorted(set(manifest.rule_scope) - set(result.evaluated_rules))
     report.missing_files = sorted(
-        {item.file_path for item in manifest.expected}
+        ({item.file_path for item in manifest.expected} | set(changed_files))
         - {_path(path, root) for path in result.analyzed_files}
     )
     report.evaluation_complete = (
@@ -100,6 +126,7 @@ def run_owned_benchmark(
     report.provenance = {
         "implementation": implementation,
         "config": effective_config,
+        "changed_files": sorted(changed_files),
         "target": "." if target.is_dir() else target.name,
         "executed_rules": sorted(result.evaluated_rules),
         "analyzed_files": sorted(_path(path, root) for path in result.analyzed_files),

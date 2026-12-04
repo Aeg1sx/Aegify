@@ -857,6 +857,7 @@ function FindingDetailRecord({ id }: { id: string }) {
       </section>}
       {finding.identity && <section className="space-y-2 border-t py-3"><h2 className="font-semibold">{t("Fix verification")}</h2>
         <p className="text-sm">{t("Reference this finding in a PR scan upload")} <code>--fix-for {finding.id}</code></p>
+        <p className="text-sm">{t("Check all findings in changed files from CI")} <code>aegify ci-fix-check</code></p>
         {(finding.fixChecks || []).map(check => <p key={check.scanId}><Link className="text-primary" href={"/scans/"+check.scanId}>PR #{check.pullRequest} · {check.scan.commitSha.slice(0,12)}</Link> · {t(check.verdict === "detected" ? "Still detected" : check.verdict === "not_detected" ? "Not detected on rescan" : "Inconclusive")} · {t(check.reason)}</p>)}
       </section>}
       <div className="finding-support">
