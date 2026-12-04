@@ -23,17 +23,16 @@ def test_pr_and_mr_bind_to_source_head(tmp_path: Path):
     path.write_text('title = "updated"\n')
     git("-c", "user.name=Fixture", "-c", "user.email=test@example.test", "commit", "-qam", "update")
     head = git("rev-parse", "HEAD")
-    event = tmp_path / ".git" / "event.json"
-    event.write_text(
-        json.dumps(
-            {
-                "number": 3,
-                "repository": {"full_name": "team/app"},
-                "pull_request": {"head": {"ref": "review", "sha": head}, "base": {"sha": base}},
-            }
-        )
+    github = provider_change(
+        {
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_REF": "refs/pull/3/merge",
+            "GITHUB_HEAD_REF": "review",
+            "GITHUB_REPOSITORY": "team/app",
+            "AEGIFY_PR_HEAD_SHA": head,
+            "AEGIFY_PR_BASE_SHA": base,
+        }
     )
-    github = provider_change({"GITHUB_EVENT_NAME": "pull_request", "GITHUB_EVENT_PATH": str(event)})
     gitlab = provider_change(
         {
             "CI_PIPELINE_SOURCE": "merge_request_event",

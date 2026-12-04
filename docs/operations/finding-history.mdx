@@ -297,6 +297,8 @@ steps:
       persist-credentials: false
   - run: aegify ci-fix-check .
     env:
+      AEGIFY_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      AEGIFY_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       AEGIFY_PROJECT_ID: ${{ vars.AEGIFY_PROJECT_ID }}
       AEGIFY_DASHBOARD_URL: ${{ vars.AEGIFY_DASHBOARD_URL }}
       AEGIFY_UPLOAD_TOKEN: ${{ secrets.AEGIFY_UPLOAD_TOKEN }}

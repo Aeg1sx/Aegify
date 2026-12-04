@@ -24,18 +24,15 @@ class Change:
 def provider_change(env: dict[str, str]) -> Change:
     try:
         if env.get("GITHUB_EVENT_NAME") == "pull_request":
-            with Path(env["GITHUB_EVENT_PATH"]).open("rb") as event:
-                raw = event.read(2_000_001)
-                if len(raw) > 2_000_000:
-                    raise ValueError
-                payload = json.loads(raw)
-            pr = payload["pull_request"]
+            ref = re.fullmatch(r"refs/pull/([1-9][0-9]{0,9})/(?:head|merge)", env["GITHUB_REF"])
+            if not ref:
+                raise ValueError
             change = Change(
-                int(payload["number"]),
-                pr["head"]["ref"],
-                payload["repository"]["full_name"],
-                pr["head"]["sha"],
-                pr["base"]["sha"],
+                int(ref[1]),
+                env["GITHUB_HEAD_REF"],
+                env["GITHUB_REPOSITORY"],
+                env["AEGIFY_PR_HEAD_SHA"],
+                env["AEGIFY_PR_BASE_SHA"],
             )
         elif env.get("CI_PIPELINE_SOURCE") == "merge_request_event":
             change = Change(
