@@ -485,6 +485,22 @@ class _Method:
             and bool(args.named_child_count)
         )
 
+    def direct_sql_parameter(self, call: Node) -> bool:
+        if not self.selects_jdbc_text(call):
+            return False
+        arguments = call.child_by_field_name("arguments")
+        assert arguments is not None
+        argument = next(
+            (
+                node
+                for node in arguments.named_children
+                if node.type not in {"line_comment", "block_comment"}
+            ),
+            None,
+        )
+        binding = self.binding(argument)
+        return bool(binding and binding.parameter and binding.type_name == "java.lang.String")
+
     def query(self, call: Node) -> QueryExpression | None:
         if _operand(call, "name") == "addValue":
             return self.fieldless_value(call)
@@ -544,8 +560,15 @@ def annotate(ast: FileAST, root: Node) -> None:
                         (call.start_point[0] + 1, call.start_point[1], _operand(call, "name"))
                     )
                     if site is not None:
-                        site.jdbc_sql_argument = method.selects_jdbc_text(call)
-                        site.query_expression = method.query(call)
+                        facts = method.query(call)
+                        site.query_expression = facts
+                        # Generic Java dataflow conservatively joins branches and opaque calls.
+                        # Only promote modeled SQL-text origins or an unchanged SQL parameter.
+                        site.jdbc_sql_argument = method.direct_sql_parameter(call) or bool(
+                            facts
+                            and facts.state == "constructed"
+                            and facts.selection == "first_positional"
+                        )
                         if (
                             site.query_expression
                             and "expression_limit" in site.query_expression.uncertainties

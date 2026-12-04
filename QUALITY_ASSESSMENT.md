@@ -246,3 +246,11 @@ The [commercial-readiness ledger](docs/project/commercial-readiness-plan.md)
 retains implementation history and the wider acceptance work.
 See [the acceptance guide](docs/project/beta-quality-acceptance.mdx) for commands,
 recorded measurements, checkpoint behavior and remaining gates.
+
+## Spring, gateway and CI source verification
+
+The installed scanner traced a Spring request parameter through three Java files into the SQL-text argument of a JDBC call. In the same method, passing the parameter to a setter on a fixed query produced no SQL flow. In a local production dashboard, a GitHub PR event with a repaired source commit cleared four previously detected findings under full coverage. A GitLab MR event for a different source commit on the same change number retained all four. Both job receipts and database rows were checked against their respective SHAs. The provider events ran locally.
+
+The saved source-review replay contains one confirmed positive, one correctly dismissed false positive and one deferred case, with zero false dismissals. This measures three labeled reviews. It does not estimate live model accuracy or timeout frequency. The CI check fails on unfinished evidence or a false dismissal. [Review dataset](scanner/benchmarks/source-review-v1/README.md)
+
+On the five-file core fixture, 20 fresh processes per scope gave scanner-duration p95 of 0.135 seconds for a full scan and 0.078 seconds for the one-file PR scan. Maximum process RSS was 78.1 and 76.4 MiB respectively. Input, labels, configuration and implementation matched between scopes. The local filesystem cache stayed warm and other checks were running. These timings compare scan scopes on a small fixture. [Core fixture](scanner/benchmarks/core-v1)

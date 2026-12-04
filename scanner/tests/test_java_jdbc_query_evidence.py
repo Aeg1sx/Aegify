@@ -302,3 +302,18 @@ def test_fieldless_rendering_requires_qualified_helper_and_buffer(tmp_path):
         )
         ast = ASTParser().parse_file(path)
         assert len(SQLStringConcatRule().evaluate([ast], nx.DiGraph(), [])) == expected
+
+
+def test_typed_jdbc_sink_needs_a_proven_sql_operand(tmp_path):
+    ast, _ = review(
+        tmp_path,
+        """String chosen = pickAllowlistedColumn(input);
+        c.prepareStatement("SELECT " + chosen);
+        c.prepareCall(input);
+        s.execute("SELECT " + input);""",
+    )
+    assert [
+        (call.callee, call.jdbc_sql_argument)
+        for call in ast.calls
+        if call.callee in java_sql.JDBC_METHODS
+    ] == [("prepareStatement", False), ("prepareCall", True), ("execute", True)]

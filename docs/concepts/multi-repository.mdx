@@ -72,7 +72,7 @@ result with a reason.
 | Configuration | Declarations reviewed |
 | --- | --- |
 | Spring Cloud Gateway YAML and indexed Java properties | `spring.cloud.gateway.routes`, `spring.cloud.gateway.mvc.routes` and `spring.cloud.gateway.server.{webflux,webmvc}.routes`. YAML accepts dotted or nested keys. In properties files use indexed keys such as `spring.cloud.gateway.routes[0].uri`. Both formats retain logical document numbers. |
-| Kong declarative YAML and JSON | Formats `1.1` and `3.0`. Routes can be nested under a Service or refer to a Service in the same document by name or ID. A named Upstream pool is recorded as unresolved. |
+| Kong declarative YAML and JSON | Formats `1.1` and `3.0`. Routes can be nested under a Service or refer to a Service in the same document by name or ID. A named Upstream can resolve through its enabled, statically declared nested targets when every target maps to a manifest service. |
 
 Aegify discovers `application` and `bootstrap` configuration in YAML and
 properties format, including `application-prod.properties` and other hyphenated
@@ -94,8 +94,9 @@ by Spring `Path` or Kong `paths`. Examples include `/catalog/{id}` and
 `/catalog/**` in Spring and the prefix `/catalog` in Kong. These are configuration
 patterns. Additional predicates, gateway rewrites, profiles and deployment
 settings can affect the deployed URL. An unmatched service can have a recorded
-host even when the workspace supplies no repository owner. Kong pool names
-remain unresolved until pool membership is known.
+host even when the workspace supplies no repository owner. Kong pools shared by multiple repositories show candidate owners. Dynamic targets or incomplete membership leave the route unresolved.
+
+Service Map also shows declared external hosts, HTTP methods and route-local forwarded paths. Spring supports ordered literal `StripPrefix` and prefix-to-suffix `RewritePath` filters. Kong supports v0 service-path joins with a literal route prefix. For one resolved repository, an explicit method and a matching exact or trailing `/**` path can surface up to eight parsed handler candidates with source file and line. Unmodeled filters, plugins or missing coordinates can leave the downstream path unavailable. A displayed match still depends on deployed profiles, gateway configuration and traffic.
 
 The scanner retains up to eight distinct safe patterns per route, 160 characters
 per pattern and 256 KiB of patterns per inventory. Dynamic expressions, regular
@@ -154,7 +155,7 @@ accepts up to 8 MiB of projected details per inventory. Within this budget,
 all 4,096 routes can retain all 32 possible owners in a prepared workspace.
 
 This report describes declarations as written. Active Spring profiles, external
-configuration, Java DSL, Kubernetes resources, deployment DNS, Kong pool members
+configuration, Java DSL, Kubernetes resources, deployment DNS, runtime Kong pool membership
 and plugin behavior require separate evidence. A repository scan without a
 workspace manifest can still list declarations for review. A config-only scan
 retains its inventory and reports the existing coverage gap for source code.
