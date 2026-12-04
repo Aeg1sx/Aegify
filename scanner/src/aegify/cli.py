@@ -302,6 +302,52 @@ def upload(
         typer.echo(f"Fix verification: {check['verdict']} ({check['reason']})")
 
 
+@app.command("ci-fix-check")
+def ci_fix_check(
+    root: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    dashboard_url: Annotated[
+        str, typer.Option("--dashboard-url", envvar="AEGIFY_DASHBOARD_URL")
+    ] = "http://localhost:3000",
+    project_id: Annotated[str, typer.Option("--project-id", envvar="AEGIFY_PROJECT_ID")] = "",
+    repository: Annotated[
+        str,
+        typer.Option(
+            "--repository", help="Repository identifier used by the default-branch upload"
+        ),
+    ] = "",
+) -> None:
+    """Scan the exact CI source head and check default-branch findings in changed files."""
+    from aegify.reporter.ci_fix import provider_change, scan_change
+    from aegify.reporter.dashboard import DashboardUploadError, upload_sarif
+
+    try:
+        change = provider_change(dict(os.environ))
+        data = scan_change(root, change)
+        receipt = upload_sarif(
+            data,
+            dashboard_url,
+            os.environ.get("AEGIFY_UPLOAD_TOKEN", ""),
+            project_id=project_id,
+            repository=repository or change.repository,
+            branch=change.branch,
+            commit=change.head,
+            pull_request=change.number,
+            automatic=True,
+        )
+    except DashboardUploadError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(4) from error
+    checks = receipt["fixChecks"]
+    typer.echo(
+        f"{change.head} PR/MR #{change.number}: {checks['detected']} detected, "
+        f"{checks['not_detected']} not detected, {checks['inconclusive']} inconclusive."
+    )
+    if receipt.get("status") != "completed" or checks["inconclusive"]:
+        raise typer.Exit(3)
+    if checks["detected"]:
+        raise typer.Exit(1)
+
+
 @app.command()
 def version() -> None:
     """Show version information."""
@@ -403,6 +449,9 @@ def benchmark_reviews(
         list[str], typer.Option("--source-root", help="Frozen checkout as REPOSITORY_ID=PATH")
     ],
     output_file: Annotated[Path, typer.Option("--output-file")],
+    max_false_dismissals: Annotated[
+        int | None, typer.Option("--max-false-dismissals", min=0)
+    ] = None,
     min_agreement: Annotated[float, typer.Option("--min-agreement", min=0.0, max=1.0)] = 1.0,
 ) -> None:
     """Grade saved AI reviews against labeled source ranges without calling a provider."""
@@ -438,6 +487,11 @@ def benchmark_reviews(
     )
     if not report["complete"]:
         raise typer.Exit(code=3)
+    if (
+        max_false_dismissals is not None
+        and report["paired"]["wrongly_dismissed_true"] > max_false_dismissals
+    ):
+        raise typer.Exit(code=1)
     if report["agreement_over_all_labels"] < min_agreement:
         raise typer.Exit(code=1)
 

@@ -187,3 +187,22 @@ def test_labeled_review_replay(review_inputs, change, exit_code, gap):
         assert report["label_count"] == 1
         assert report["cases"][0]["gap"] == gap
         assert report["agreed"] + report["disagreed"] + report["unscored"] == 1
+
+
+def test_paired_review_keeps_wrong_dismissals_and_timeouts_visible(review_inputs):
+    from aegify.quality.review_benchmark import evaluate_reviews
+
+    scan, labels, root = review_inputs
+    truth = json.loads(labels.read_bytes())
+    truth["cases"][0]["expected"] = "likely_true_positive"
+    labels.write_text(json.dumps(truth))
+    result = evaluate_reviews(scan, labels, {"service": root})
+    assert result["paired"]["wrongly_dismissed_true"] == 1
+    assert result["paired"]["correctly_dismissed_false"] == 0
+    raw = json.loads(scan.read_bytes())
+    raw["findings"][0]["ai_review"]["trace"]["stop_reason"] = "transport_timeout"
+    scan.write_text(json.dumps(raw))
+    result = evaluate_reviews(scan, labels, {"service": root})
+    assert result["unfinished_by_reason"] == {"transport_timeout": 1}
+    assert result["paired"]["unscored_reviews"] == 1 and result["unscored"] == 1
+    assert result["paired"]["wrongly_dismissed_true"] == 0 and not result["complete"]

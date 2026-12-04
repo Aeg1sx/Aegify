@@ -103,6 +103,8 @@ def evaluate_reviews(scan_file: Path, label_file: Path, roots: dict[str, Path]) 
 
     counts: Counter[str] = Counter()
     decisions: Counter[str] = Counter()
+    paired: Counter[str] = Counter()
+    interruptions: Counter[str] = Counter()
     seen: set[tuple[str, str, str, int, int]] = set()
     outcomes = []
     for case in labels.cases:
@@ -113,6 +115,7 @@ def evaluate_reviews(scan_file: Path, label_file: Path, roots: dict[str, Path]) 
         entry = sources.files.get((case.repository_id, case.path))
         findings = indexed.get(key, [])
         observed = None
+        static_match = False
         if (
             not entry
             or entry.source_digest != case.source_digest
@@ -122,15 +125,43 @@ def evaluate_reviews(scan_file: Path, label_file: Path, roots: dict[str, Path]) 
         elif len(findings) != 1:
             gap = "ambiguous_finding" if findings else "missing_finding"
         elif (review := findings[0].ai_review) is None:
+            static_match = True
             gap = "missing_review"
         else:
+            static_match = True
+            if review.trace.stop_reason != "final_review":
+                interruptions[review.trace.stop_reason or "unknown"] += 1
             gap = _check_review(review, findings[0], sources)
             observed = review.verdict.value
         outcome = "unscored" if gap else ("agree" if observed == case.expected else "disagree")
         counts[outcome] += 1
         if not gap and observed is not None:
             decisions[observed] += 1
-        outcomes.append({**case.model_dump(), "observed": observed, "outcome": outcome, "gap": gap})
+        if static_match:
+            paired["static_" + case.expected] += 1
+            if gap:
+                paired["unscored_reviews"] += 1
+            elif observed == "likely_false_positive":
+                if case.expected == "likely_true_positive":
+                    paired["wrongly_dismissed_true"] += 1
+                elif case.expected == "likely_false_positive":
+                    paired["correctly_dismissed_false"] += 1
+            elif observed == "likely_true_positive":
+                if case.expected == "likely_true_positive":
+                    paired["confirmed_true"] += 1
+                elif case.expected == "likely_false_positive":
+                    paired["endorsed_false"] += 1
+            elif observed == "needs_review":
+                paired["deferred"] += 1
+        outcomes.append(
+            {
+                **case.model_dump(),
+                "static_match": static_match,
+                "observed": observed,
+                "outcome": outcome,
+                "gap": gap,
+            }
+        )
     return {
         "schema_version": 1,
         "dataset": labels.dataset,
@@ -139,6 +170,21 @@ def evaluate_reviews(scan_file: Path, label_file: Path, roots: dict[str, Path]) 
         "disagreed": counts["disagree"],
         "unscored": counts["unscored"],
         "agreement_over_all_labels": counts["agree"] / len(seen),
+        "paired": {
+            key: paired[key]
+            for key in (
+                "static_likely_true_positive",
+                "static_likely_false_positive",
+                "static_needs_review",
+                "correctly_dismissed_false",
+                "wrongly_dismissed_true",
+                "confirmed_true",
+                "endorsed_false",
+                "deferred",
+                "unscored_reviews",
+            )
+        },
+        "unfinished_by_reason": dict(interruptions),
         "observed_verdicts": dict(decisions),
         "complete": not counts["unscored"]
         and scan.status == ScanStatus.COMPLETED

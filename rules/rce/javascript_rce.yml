@@ -191,14 +191,14 @@ rules:
     cwe_id: 95
     owasp_category: "A03:2021-Injection"
     patterns:
-      - pattern: "new\\s+Function\\s*\\("
+      - pattern: "(?<![\\w$])new\\s+Function\\s*\\("
         args_match: "(req\\.|request\\.|params|query|body|headers|cookies|input|user|data|\\+|`)"
-      - pattern: "Function\\s*\\(.*\\)\\s*\\("
+      - pattern: "(?<![\\w$])Function\\s*\\(.*\\)\\s*\\("
         args_match: "(req\\.|request\\.|params|query|body|headers|input|user|data)"
         description: "Immediately invoked Function constructor"
-      - pattern: "Function\\s*\\(\\s*`"
+      - pattern: "(?<![\\w$])Function\\s*\\(\\s*`"
         description: "Function constructor with template literal"
-      - pattern: "Function\\s*\\(.*\\+.*\\)"
+      - pattern: "(?<![\\w$])Function\\s*\\(.*\\+.*\\)"
         description: "Function constructor with string concatenation"
       - pattern: "\\[\\s*\\]\\s*\\.constructor\\.constructor\\s*\\("
         description: "Indirect Function constructor access for sandbox escape"
@@ -207,7 +207,7 @@ rules:
     taint:
       source_types: [http_param, http_body, websocket_message, local_storage, database_read]
       sink_types: [code_execution]
-      sink_pattern: "(new\\s+)?Function\\s*\\(|constructor\\.constructor\\s*\\("
+      sink_pattern: "(?<![\\w$])(new\\s+)?Function\\s*\\(|constructor\\.constructor\\s*\\("
       # Reference only; propagation comes from scanner models.
       # propagation:
         # - through: "template_literal"

@@ -71,3 +71,21 @@ aegify upload results.sarif --repository "$REPOSITORY" --branch "$PR_BRANCH" \
 ```
 
 CLI와 탐지 상세에 **여전히 탐지**, **재검사에서 미탐지**, **판정 보류** 중 하나가 표시됩니다. 결과에 저장하는 커밋은 업로드한 CI가 제공합니다. 병합 후 기본 브랜치의 커밋을 다시 스캔하고 기본 브랜치 이름으로 올리면 기존 경고 이력에 반영됩니다.
+
+
+### 변경 파일의 경고 일괄 확인
+
+기본 브랜치에서 저장소 전체를 검사하고, PR의 공통 조상 커밋에 해당하는 결과를 대시보드에 올려 둡니다. GitHub PR이나 GitLab MR의 소스 커밋을 체크아웃한 CI 작업에서 다음 명령을 실행합니다. GitHub Actions에서는 작업의 `env`에 `AEGIFY_PR_HEAD_SHA`와 `AEGIFY_PR_BASE_SHA`를 각각 `github.event.pull_request.head.sha`, `github.event.pull_request.base.sha`로 연결합니다. GitLab은 기본 MR 변수를 읽습니다. [CI 설정 예시](/operations/finding-history#automatically-check-findings-in-changed-files)
+
+스캐너는 신뢰하는 릴리스에서 미리 설치하고 업로드 토큰은 해당 프로젝트에 한정합니다.
+
+```bash
+aegify ci-fix-check . --repository "$REPOSITORY"
+```
+
+이 명령은 기본 규칙으로 저장소 전체를 검사하고, 변경 파일에 있던 기본 브랜치 탐지를 한꺼번에 대조합니다. 삭제되거나 이름이 바뀐 파일은 기존 경로를 확인할 수 없어 판정을 보류합니다. 결과에는 검사한 커밋과 기존 탐지의 재탐지·미탐지·보류 건수가 남습니다. 새 커밋을 푸시하면 새 작업에서 다시 검사합니다. 종료 코드는 성공 0, 재탐지 1, 판정 보류 3, 입력 또는 업로드 오류 4입니다. 처리 대상이 0건인 성공 결과는 기존 경고가 하나도 선택되지 않았다는 뜻입니다.
+
+
+### 서비스 맵에서 실제 코드 찾기
+
+워크스페이스 매니페스트의 `service_names`에 업스트림 이름을 등록한 뒤 **서비스 맵**에서 스캔과 경로를 선택합니다. 외부 호스트, 요청 메서드, 전달 경로, 대상 저장소를 확인할 수 있습니다. 경로와 메서드가 일치하는 핸들러가 있으면 파일명과 행도 표시합니다. 파일 링크를 누르면 같은 스캔에서 확인한 엔드포인트 상세로 이동합니다. Spring은 정적인 `StripPrefix`와 일부 `RewritePath` 선언을, Kong은 선언된 풀 대상과 서비스 경로를 해석합니다. 실제 배포에만 존재하는 설정은 별도로 확인해야 합니다.

@@ -93,3 +93,17 @@ def test_report_retains_revision_taint_and_other_command_findings(
     assert finding.blocks_ci is not advisory
     assert (finding.disposition == FindingDisposition.ADVISORY) is advisory
     assert ("revision operand" in finding.message) is advisory
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("sp.run(['git','merge-base','--end-of-options',revision,'HEAD'])", True),
+        ("sp.run(['git','merge-base',revision,'HEAD'])", False),
+        ("sp.run(['git','merge-base','--end-of-options',revision,'HEAD'], shell=True)", False),
+        ("sp.run(['git','merge-base','--end-of-options',revision,'HEAD'], cwd=revision)", False),
+        ("sp.run(['git',revision,'--end-of-options',revision,'HEAD'])", False),
+    ],
+)
+def test_merge_base_revision_evidence(command, expected):
+    assert fact(command).git_merge_base_revision_only is expected

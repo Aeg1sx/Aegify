@@ -123,7 +123,7 @@ def test_workspace_cli_reports_owned_and_unresolved_declarations(tmp_path: Path)
     review = SecurityAgentPipeline().run(ScanResult(gateway_inventory=report))
     stages = {s.role: s.facts for s in review.stages}
     ownership = stages[AgentRole.STATIC]["gatewayOwnership"]
-    assert (ownership["resolved"], ownership["ambiguous"], ownership["unresolved"]) == (6, 1, 5)
+    assert (ownership["resolved"], ownership["ambiguous"], ownership["unresolved"]) == (7, 1, 4)
     assert (
         "Some declared gateway routes lack a unique repository owner."
         in stages[AgentRole.SYNTHESIS]["reviewHandoff"]["gaps"]
@@ -153,7 +153,8 @@ def test_workspace_cli_reports_owned_and_unresolved_declarations(tmp_path: Path)
     assert routes["modern"].repository_ids == ["accounts", "catalog"]
     assert routes["placeholder"].reason == "dynamic_or_unsupported_destination"
     assert routes["undeclared"].reason == "no_manifest_owner"
-    assert routes["pool"].reason == "kong_upstream_pool"
+    assert routes["pool"].reason == "pool_manifest_owner"
+    assert routes["pool"].repository_ids == ["catalog"]
     assert routes["missing"].reason == routes["no-service"].reason == "unresolved_service_ref"
     assert routes["kong-old"].repository_ids == ["accounts"]
     assert routes["kong-old"].schema_path == "kong.1.1"
@@ -455,7 +456,11 @@ routes:
         )
     assert artifacts[0] == artifacts[1]
     routes = {r["route_name"]: r for f in artifacts[1]["files"] for r in f["routes"]}
-    assert routes["static"]["coordinates"] == dict(
+    assert {
+        k: v
+        for k, v in routes["static"]["coordinates"].items()
+        if k in ("upstream_host", "host_status", "api_paths", "withheld_paths", "truncated_paths")
+    } == dict(
         upstream_host="catalog.svc",
         host_status="recorded",
         api_paths=["/catalog/{id}", "/catalog/**", "/summary", "/expanded"],
@@ -463,7 +468,11 @@ routes:
         truncated_paths=0,
     )
     assert routes["static"]["repository_ids"] == ["catalog"]
-    assert routes["mixed"]["coordinates"] == dict(
+    assert {
+        k: v
+        for k, v in routes["mixed"]["coordinates"].items()
+        if k in ("upstream_host", "host_status", "api_paths", "withheld_paths", "truncated_paths")
+    } == dict(
         upstream_host=None,
         host_status="unavailable",
         api_paths=["/safe/**"],
@@ -471,7 +480,11 @@ routes:
         truncated_paths=0,
     )
     assert routes["unsafe-host"]["coordinates"]["host_status"] == "withheld"
-    assert routes["kong-paths"]["coordinates"] == dict(
+    assert {
+        k: v
+        for k, v in routes["kong-paths"]["coordinates"].items()
+        if k in ("upstream_host", "host_status", "api_paths", "withheld_paths", "truncated_paths")
+    } == dict(
         upstream_host="external.example.test",
         host_status="recorded",
         api_paths=["/catalog", "/health/"],
@@ -481,7 +494,8 @@ routes:
     assert routes["kong-paths"]["repository_ids"] == []
     assert routes["expression"]["coordinates"]["withheld_paths"] == 1
     assert routes["properties-path"]["coordinates"]["api_paths"] == ["/api/v2/**", "/reports/{id}"]
-    assert routes["pool"]["coordinates"]["upstream_host"] is None
+    assert routes["pool"]["coordinates"]["upstream_host"] == "pool.svc"
+    assert routes["pool"]["coordinates"]["pool_targets"] == ["catalog.svc"]
 
 
 def test_gateway_coordinates_counts_omitted_paths(
@@ -508,3 +522,39 @@ def test_gateway_coordinates_counts_omitted_paths(
     assert report
     info = report.files[0].routes[0].coordinates
     assert info and info.api_paths == ["/one", "/two"] and info.truncated_paths == 10
+
+
+def test_external_route_matches_only_declared_repository_and_method(tmp_path: Path) -> None:
+    manifest = _workspace(tmp_path)
+    (tmp_path / "edge" / "application.yaml").write_text("""spring.cloud.gateway.routes:
+  - id: products
+    uri: lb://catalog.svc
+    predicates: [Path=/gateway/catalog/**, Method=GET, Host=api.example.test]
+    filters:
+      - StripPrefix=1
+      - 'RewritePath=/catalog/(?<tail>.*), /v1/${tail}'
+  - id: unknown-filter
+    uri: lb://catalog.svc
+    predicates: [Path=/v1/**, Method=GET]
+    filters: [CustomRewrite=opaque]
+""")
+    for repo in ("catalog", "accounts"):
+        (tmp_path / repo / "Controller.java").write_text(
+            '@RestController\nclass Controller {\n@GetMapping("/v1/items")\n'
+            'public String read() {return "";}\n'
+            '@PostMapping("/v1/hidden")\npublic String write() {return "";}\n}'
+        )
+    output = tmp_path / "report.json"
+    run = CliRunner().invoke(
+        app, ["scan-workspace", str(manifest), "-o", "json", "-f", str(output)]
+    )
+    assert run.exit_code == 0, run.output
+    files = json.loads(output.read_bytes())["gateway_inventory"]["files"]
+    routes = {r["route_name"]: r for f in files for r in f["routes"]}
+    info = routes["products"]["coordinates"]
+    assert info["external_hosts"] == ["api.example.test"]
+    assert info["methods"] == ["GET"] and info["upstream_paths"] == ["/v1/**"]
+    assert info["handlers"] == [
+        {"method": "GET", "path": "/v1/items", "module_path": "Controller.java", "line": 3}
+    ]
+    assert routes["unknown-filter"]["coordinates"]["handlers"] == []

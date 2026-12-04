@@ -13,12 +13,13 @@ def known_types(root: Node, imports: list[ImportInfo]) -> dict[str, str]:
         for package in ("javax.servlet.http", "jakarta.servlet.http")
         for name in ("Cookie", "HttpServletResponse", "HttpServletRequest", "HttpSession")
     }
-    java_lang = ("Integer", "Long", "Float", "Double", "String", "Math", "System")
+    java_lang = ("Integer", "Long", "Float", "Double", "String", "StringBuilder", "Math", "System")
     types.update({f"java.lang.{name}": f"java.lang.{name}" for name in java_lang})
-    for name in ("Connection", "Statement"):
+    for name in ("Connection", "Statement", "PreparedStatement"):
         types[f"java.sql.{name}"] = f"java.sql.{name}"
     types["javax.sql.DataSource"] = "javax.sql.DataSource"
     for qualified in (
+        "org.apache.ofbiz.entity.condition.EntityConditionUtils",
         "java.util.Random",
         "java.net.URLDecoder",
         "java.util.Base64",
@@ -33,8 +34,15 @@ def known_types(root: Node, imports: list[ImportInfo]) -> dict[str, str]:
         types[qualified] = qualified
     # An explicit import can be shadowed by a nested or generic type.
     short = {name: {f"java.lang.{name}"} for name in java_lang}
+    package = next((n for n in root.named_children if n.type == "package_declaration"), None)
+    if package is not None and any(
+        n.text == b"org.apache.ofbiz.entity.condition" for n in package.named_children
+    ):
+        short["EntityConditionUtils"] = {"org.apache.ofbiz.entity.condition.EntityConditionUtils"}
     for item in imports:
         name = item.module.rsplit(".", 1)[-1]
+        if name == "EntityConditionUtils" and item.module not in types:
+            short.pop(name, None)
         if name in java_lang and item.module != f"java.lang.{name}":
             short.pop(name, None)
         if item.module in types:

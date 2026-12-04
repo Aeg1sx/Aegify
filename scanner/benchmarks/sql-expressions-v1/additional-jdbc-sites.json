@@ -1,0 +1,54 @@
+{
+  "baseline": "10301c3938eeea1fd765acb4f79069526c0775d4",
+  "criterion": "Full file, exact line and CWE 89. Both revisions of the integer control are negatives. Selected before implementation; developer visible.",
+  "cases": [
+    {
+      "repository": "apache/roller",
+      "file": "app/src/main/java/org/apache/roller/weblogger/business/startup/DatabaseInstaller.java",
+      "role": "integer configuration control",
+      "original": {
+        "commit": "2d4fc5a6f1b6d585629ca8e78307d82bbda18412",
+        "sha256": "5304d99767812328559b7bb33208064b03513e3c648ec745a5e9af59a6768e02",
+        "lines": [
+          915,
+          933
+        ],
+        "before_cwe89_lines": [],
+        "after_cwe89_lines": []
+      },
+      "fixed": {
+        "commit": "d9efad61837ebc12aa3378c69ef51d70fef9c32e",
+        "sha256": "167ceb27cde29e33f42fde35464939be8995ca6bf55612075f40ad1138282ae3",
+        "lines": [
+          914,
+          933
+        ],
+        "before_cwe89_lines": [],
+        "after_cwe89_lines": []
+      }
+    },
+    {
+      "repository": "apache/fineract",
+      "file": "fineract-provider/src/main/java/org/apache/fineract/commands/service/AuditReadPlatformServiceImpl.java",
+      "role": "maintainer query-filter repair",
+      "original": {
+        "commit": "a7ebef478129516c6aa6d437fc2ec15268ab4776",
+        "sha256": "957aad5f0b370bb409b527baeefc7b0a67c4476378d9cc1293b9310805c37b5c",
+        "lines": [
+          279
+        ],
+        "before_cwe89_lines": [],
+        "after_cwe89_lines": []
+      },
+      "fixed": {
+        "commit": "753554e2819f23fbfe2918dc75acb1d4bc95df6c",
+        "sha256": "3e14abebe197ba9d05def815d4b8dc3b6af65cc15da1f5ef5e184ad9fd04adca",
+        "lines": [
+          256
+        ],
+        "before_cwe89_lines": [],
+        "after_cwe89_lines": []
+      }
+    }
+  ]
+}

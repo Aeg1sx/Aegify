@@ -35,6 +35,7 @@ def upload_sarif(
     commit: str = "",
     fix_for: str = "",
     pull_request: int = 0,
+    automatic: bool = False,
 ) -> dict[str, Any]:
     """Upload once, using HTTPS (or explicit loopback HTTP) without redirects."""
     try:
@@ -68,7 +69,11 @@ def upload_sarif(
         raise DashboardUploadError("Set AEGIFY_UPLOAD_TOKEN to a project CI credential.")
     if not report or len(report) > MAX_REPORT_BYTES:
         raise DashboardUploadError("SARIF must be non-empty and at most 100 MiB.")
-    if bool(fix_for) != bool(pull_request) or pull_request < 0:
+    if (
+        bool(fix_for or automatic) != bool(pull_request)
+        or pull_request < 0
+        or (fix_for and automatic)
+    ):
         raise DashboardUploadError("Supply --fix-for and --pull-request together.")
     query = urlencode(
         {
@@ -79,6 +84,7 @@ def upload_sarif(
                 "branch": branch,
                 "commit": commit,
                 "fixFor": fix_for,
+                "autoFix": "1" if automatic else "",
                 "pullRequest": pull_request,
             }.items()
             if value
@@ -124,4 +130,17 @@ def upload_sarif(
             or not re.fullmatch(r"[A-Za-z ]{1,128}", check["reason"])
         ):
             raise DashboardUploadError("Dashboard returned an invalid fix verification receipt.")
+    if automatic:
+        checks = result.get("fixChecks")
+        if (
+            not isinstance(checks, dict)
+            or checks.get("head") != commit
+            or any(
+                type(checks.get(key)) is not int or not 0 <= checks[key] <= 2000
+                for key in ("detected", "not_detected", "inconclusive")
+            )
+        ):
+            raise DashboardUploadError(
+                "Dashboard returned an invalid automatic verification receipt."
+            )
     return result

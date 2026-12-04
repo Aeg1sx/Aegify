@@ -327,6 +327,7 @@ class FunctionDef(BaseModel):
     javascript_scope: tuple[int, int, int, int] | None = None
     javascript_constant_return: bool = False
     javascript_regex_replacement: bool = False
+    parameter_lines: dict[str, int] = Field(default_factory=dict)
     python_parameter_kinds: list[PythonParameterKind] = Field(default_factory=list)
     parameter_types: list[str] = Field(default_factory=list)
     parameter_defaults: list[bool] = Field(default_factory=list)
@@ -480,6 +481,7 @@ class PythonProcessInput(BaseModel):
     shell: bool | None = None
     command_parts: list[PythonProcessPart] = Field(default_factory=list)
     git_diff_revision_only: bool = False
+    git_merge_base_revision_only: bool = False
 
 
 class PythonDeserialization(BaseModel):
@@ -504,6 +506,7 @@ class CallSite(BaseModel):
     argument_types: list[str] = Field(default_factory=list)
     structured_arguments: list[CallArgument] | None = None
     fetch_query_keys: list[str] | None = None
+    jdbc_sql_argument: bool = False
     query_expression: QueryExpression | None = None
     xml_invocation: XMLInvocation | None = None
     python_file_access: PythonFileAccess | None = None
@@ -546,6 +549,8 @@ class QueryExpression(BaseModel):
     selection: str = ""
     constructions: list[str] = Field(default_factory=list)
     origin_lines: list[int] = Field(default_factory=list)
+    text_parameters: list[str] = Field(default_factory=list)
+    bound_parameters: list[str] = Field(default_factory=list)
     uncertainties: list[str] = Field(default_factory=list)
 
 
@@ -1128,9 +1133,21 @@ class AnalyzedSource(BaseModel):
     language: Language | None = None
 
 
+class GatewayHandler(BaseModel):
+    path: str
+    method: str
+    module_path: str = Field(max_length=256)
+    line: int = Field(ge=1)
+
+
 class GatewayRouteCoordinates(BaseModel):
     """Narrow, bounded declaration evidence. Full URLs and predicate operands stay private."""
 
+    external_hosts: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
+    methods: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
+    upstream_paths: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
+    pool_targets: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
+    handlers: list[GatewayHandler] = Field(default_factory=list, max_length=MAX_PATHS)
     upstream_host: str | None = None
     host_status: Literal["recorded", "unavailable", "withheld"]
     api_paths: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
@@ -1159,6 +1176,8 @@ class GatewayOwnership(BaseModel):
             "manifest_service_name",
             "multiple_manifest_owners",
             "no_manifest_owner",
+            "pool_manifest_owner",
+            "pool_multiple_owners",
         }
         host = info.upstream_host
         if (

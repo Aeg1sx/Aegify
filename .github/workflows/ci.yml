@@ -143,7 +143,8 @@ jobs:
           uv run python -m aegify.quality.performance --kind owned \
             --target benchmarks/core-v1/sources \
             --labels benchmarks/core-v1/ground-truth.json \
-            --repeats 2 --timeout 120 --output performance-report.json
+            --changed-file unsafe_python.py --repeats 5 --timeout 120 \
+            --max-p95-seconds 20 --max-rss-mib 512 --output performance-report.json
 
       - name: Build and install the wheel with the locked dependencies
         run: |
@@ -172,7 +173,7 @@ jobs:
           .venv/bin/aegify benchmark-reviews benchmarks/source-review-v1/codex-reviews.json \
             --labels benchmarks/source-review-v1/labels.json \
             --source-root receipts=benchmarks/source-review-v1/sources \
-            --output-file source-review-report.json
+            --max-false-dismissals 0 --output-file source-review-report.json
 
       - name: Upload precision and performance evidence
         if: always()

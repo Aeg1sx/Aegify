@@ -16,7 +16,9 @@ import yaml
 
 from aegify.gateway_coordinates import MAX_PATHS, MAX_TOTAL_PATH_BYTES, retained_host, retained_path
 from aegify.models import (
+    EndpointInfo,
     GatewayConfigReview,
+    GatewayHandler,
     GatewayInventory,
     GatewayOwnership,
     GatewayRouteCoordinates,
@@ -205,6 +207,82 @@ def _record_property_predicate(route: _Mapping, field: str, value: str) -> None:
         entry.setdefault("args", {})[name] = value
 
 
+HTTP_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"})
+
+
+def _predicates(route: _Mapping, name: str) -> list[str]:
+    result: list[str] = []
+    predicates = route.get("predicates", [])
+    if not isinstance(predicates, list):
+        return []
+    for entry in predicates:
+        if isinstance(entry, str) and entry.partition("=")[0].strip() == name:
+            result.extend(item.strip() for item in entry.partition("=")[2].split(","))
+        elif (
+            isinstance(entry, dict)
+            and entry.get("name") == name
+            and isinstance(entry.get("args"), dict)
+        ):
+            for key, value in entry["args"].items():
+                if not re.fullmatch(r"(?:methods|patterns)(?:\[\d+\])?|_genkey_\d+", key):
+                    return []
+                for part in value if isinstance(value, list) else [value]:
+                    if not isinstance(part, str):
+                        return []
+                    result.extend(item.strip() for item in part.split(","))
+    return result
+
+
+def _spring_forward(paths: list[str], filters: Any) -> list[str]:
+    if not isinstance(filters, list) or len(filters) > 16:
+        return []
+    for entry in filters:
+        if isinstance(entry, str):
+            name, _, raw = entry.partition("=")
+            args = [part.strip() for part in raw.split(",")]
+        elif isinstance(entry, dict) and isinstance(entry.get("args"), dict):
+            if not isinstance(entry.get("name"), str):
+                return []
+            name, options = entry["name"], entry["args"]
+            keys = ("parts",) if name == "StripPrefix" else ("regexp", "replacement")
+            args = [options.get(key, options.get(f"_genkey_{i}")) for i, key in enumerate(keys)]
+        else:
+            return []
+        if not all(isinstance(arg, str) for arg in args):
+            return []
+        if name == "StripPrefix" and len(args) == 1 and re.fullmatch(r"[0-9]|1[0-6]", args[0]):
+            parts = int(args[0])
+            if any(
+                "**" in path.split("/")[1 : parts + 1]
+                or "{*" in "/".join(path.split("/")[1 : parts + 1])
+                for path in paths
+            ):
+                return []
+            paths = ["/" + "/".join(path.split("/")[1 + parts :]) for path in paths]
+        elif name == "RewritePath" and len(args) == 2:
+            match = re.fullmatch(
+                r"\^?((?:/[A-Za-z0-9_-]+)*/)\(\?<([A-Za-z][A-Za-z0-9]*)>\.\*\)\$?", args[0]
+            )
+            if not match or not match[1]:
+                return []
+            prefix, capture = match.groups()
+            token = "${" + capture + "}"
+            replacement = args[1].replace("$\\{", "${")
+            if not replacement.endswith(token):
+                return []
+            target = replacement[: -len(token)]
+            if (
+                not target.endswith("/")
+                or not retained_path(target, spring=False)
+                or any(not path.startswith(prefix) for path in paths)
+            ):
+                return []
+            paths = [target + path[len(prefix) :] for path in paths]
+        else:
+            return []
+    return list(dict.fromkeys(p for p in paths if retained_path(p, spring=True)))
+
+
 class _Reviewer:
     def __init__(self, owners: dict[str, list[str]], file: GatewayConfigReview) -> None:
         self.owners = owners
@@ -219,11 +297,19 @@ class _Reviewer:
         name_key: str,
         host: str | None,
         reason: str = "dynamic_or_unsupported_destination",
+        targets: tuple[str, ...] = (),
     ) -> None:
         owners = self.owners.get(host, []) if host else []
         name = route.get(name_key)
         status: Literal["resolved", "unresolved", "ambiguous"] = "unresolved"
-        if len(owners) > 1:
+        if targets:
+            owners = sorted({owner for target in targets for owner in self.owners[target]})
+            status, reason = (
+                ("resolved", "pool_manifest_owner")
+                if len(owners) == 1
+                else ("ambiguous", "pool_multiple_owners")
+            )
+        elif len(owners) > 1:
             status, reason = "ambiguous", "multiple_manifest_owners"
         elif owners:
             status, reason = "resolved", "manifest_service_name"
@@ -257,6 +343,42 @@ class _Reviewer:
                     coordinates.api_paths.append(pattern)
                 else:
                     coordinates.truncated_paths += 1
+        hosts = _predicates(route, "Host") if spring else route.get("hosts", [])
+        methods = _predicates(route, "Method") if spring else route.get("methods", [])
+        if isinstance(hosts, list):
+            coordinates.external_hosts = sorted(
+                {h.lower() for h in hosts if isinstance(h, str) and retained_host(h.lower())}
+            )[:MAX_PATHS]
+        if isinstance(methods, list) and all(
+            isinstance(m, str) and m in HTTP_METHODS for m in methods
+        ):
+            coordinates.methods = sorted(set(methods))
+        coordinates.pool_targets = list(targets)
+        # Multiple Path predicates are conjunctive. Their union is display evidence only.
+        predicates = route.get("predicates")
+        path_conditions = (
+            sum(
+                1
+                for item in predicates
+                if (
+                    isinstance(item, str)
+                    and item.partition("=")[0].strip() == "Path"
+                    or isinstance(item, dict)
+                    and item.get("name") == "Path"
+                )
+            )
+            if isinstance(predicates, list)
+            else 0
+        )
+        if (
+            spring
+            and path_conditions == 1
+            and not coordinates.withheld_paths
+            and not coordinates.truncated_paths
+        ):
+            coordinates.upstream_paths = _spring_forward(
+                coordinates.api_paths, route.get("filters", [])
+            )
         self.file.routes.append(
             GatewayOwnership(
                 schema_path=schema,
@@ -278,10 +400,15 @@ class _Reviewer:
             self.recognized = True
             if len(sections) != 1 or not isinstance(sections[0], list):
                 raise ValueError("invalid_route_section")
+            default_filters = list(
+                _sections(data, schema.removesuffix("routes") + "default-filters")
+            )
             for route in sections[0]:
                 if not isinstance(route, _Mapping):
                     raise ValueError("invalid_route")
                 host = _uri_host(route.get("uri"), {"lb", "http", "https", "ws", "wss"})
+                if any(default_filters):
+                    route["filters"] = [None]
                 self.route(route, schema, document, "id", host)
         if "_format_version" in data:
             self.recognized = True
@@ -293,7 +420,13 @@ class _Reviewer:
 
     def spring_properties(self, raw: bytes) -> None:
         declarations: dict[tuple[int, str, int], _Mapping] = {}
+        defaults: set[tuple[int, str]] = set()
         for document, line, key, value in property_entries(raw):
+            default_filter = re.match(
+                r"(spring\.cloud\.gateway\.[a-z.]*?)default-filters(?:\[|\.|$)", key
+            )
+            if default_filter:
+                defaults.add((document, default_filter[1] + "routes"))
             match = re.fullmatch(r"(spring\.cloud\.gateway\.[a-z.]+)\[([0-9]{1,9})\]\.(.+)", key)
             if not match or match[1] not in SPRING_SCHEMAS:
                 continue
@@ -305,20 +438,44 @@ class _Reviewer:
                 route[field] = value
                 if field == "uri":
                     route.line = line
+            elif field.startswith("filters"):
+                filters = route.setdefault("filter_entries", _Mapping(line))
+                _record_property_predicate(
+                    filters, field.replace("filters", "predicates", 1), value
+                )
+                if not re.match(r"filters\[\d+\](?:\.|$)", field):
+                    filters["unbound_predicates"] = True
             else:
                 _record_property_predicate(route, field, value)
         for (document, schema, _), route in declarations.items():
             indexed = route.get("predicates", {})
             route["predicates"] = [indexed[key] for key in sorted(indexed)]
+            if filters := route.get("filter_entries"):
+                entries = filters.get("predicates", {})
+                route["filters"] = (
+                    [entries[key] for key in sorted(entries)]
+                    if not filters.get("unbound_predicates")
+                    else [None]
+                )
             if route.get("unbound_predicates"):
                 route["predicates"].append(None)
+            if (document, schema) in defaults:
+                route["filters"] = [None]
             host = _uri_host(route.get("uri"), {"lb", "http", "https", "ws", "wss"})
             self.route(route, schema, document, "id", host)
 
     def kong(self, data: _Mapping, document: int, schema: str) -> None:
-        pools = {canonical_host(item.get("name")) for item in _entities(data, "upstreams")}
+        pools: dict[str, list[_Mapping]] = defaultdict(list)
+        for pool in _entities(data, "upstreams"):
+            if name := canonical_host(pool.get("name")):
+                pools[name].append(pool)
         by_ref: dict[tuple[str, str], list[_Mapping]] = defaultdict(list)
+        # Additional top-level target associations cannot be safely merged with nested pools.
+        if data.get("targets"):
+            pools = {name: [] for name in pools}
         for service in _entities(data, "services"):
+            if data.get("plugins"):
+                service["plugins"] = True
             for key in ("name", "id"):
                 identifier = service.get(key)
                 if isinstance(identifier, str):
@@ -347,7 +504,7 @@ class _Reviewer:
         self,
         route: _Mapping,
         service: _Mapping,
-        pools: set[str | None],
+        pools: dict[str, list[_Mapping]],
         document: int,
         schema: str,
     ) -> None:
@@ -358,10 +515,139 @@ class _Reviewer:
             host = _uri_host(service["url"], {"http", "https", "ws", "wss", "grpc", "grpcs"})
         else:
             host = canonical_host(service.get("host"))
+        previous_count = len(self.file.routes)
         if host and host in pools:
-            self.route(route, schema, document, "name", None, "kong_upstream_pool")
+            targets: set[str] = set()
+            items = pools[host][0].get("targets") if len(pools[host]) == 1 else None
+            if isinstance(items, list) and 0 < len(items) <= MAX_PATHS:
+                for item in items:
+                    if not isinstance(item, dict):
+                        targets.clear()
+                        break
+                    weight = item.get("weight", "100")
+                    if (
+                        not isinstance(weight, str)
+                        or not re.fullmatch(r"[0-9]{1,5}", weight)
+                        or int(weight) > 65535
+                    ):
+                        targets.clear()
+                        break
+                    if int(weight) == 0:
+                        continue
+                    raw = item.get("target")
+                    match = (
+                        re.fullmatch(r"([A-Za-z0-9.-]+)(?::([0-9]{1,5}))?", raw)
+                        if isinstance(raw, str)
+                        else None
+                    )
+                    target = canonical_host(match[1]) if match else None
+                    if (
+                        not target
+                        or not retained_host(target)
+                        or target not in self.owners
+                        or (match and match[2] and not 0 < int(match[2]) <= 65535)
+                    ):
+                        targets.clear()
+                        break
+                    targets.add(target)
+            self.route(
+                route,
+                schema,
+                document,
+                "name",
+                host if targets else None,
+                "kong_upstream_pool",
+                tuple(sorted(targets)),
+            )
         else:
             self.route(route, schema, document, "name", host)
+        coordinates = self.file.routes[previous_count].coordinates
+        if (
+            coordinates is not None
+            and not coordinates.withheld_paths
+            and not coordinates.truncated_paths
+            and not service.get("plugins")
+            and not route.get("plugins")
+            and route.get("path_handling", "v0") == "v0"
+        ):
+            # Join the unstripped suffix to the configured service path.
+            base = service.get("path", "")
+            if "url" in service and isinstance(service["url"], str):
+                base = urlsplit(service["url"]).path if host else None
+            strip = route.get("strip_path", "true")
+            if (
+                isinstance(strip, str)
+                and strip in {"true", "false"}
+                and isinstance(base, str)
+                and (not base or retained_path(base, spring=False))
+            ):
+                candidates = [
+                    base.rstrip("/") + ("" if strip == "true" else path.rstrip("/")) + "/**"
+                    for path in coordinates.api_paths
+                ]
+                coordinates.upstream_paths = sorted(
+                    {p for p in candidates if retained_path(p, spring=True)}
+                )
+
+
+def attach_gateway_handlers(
+    inventory: GatewayInventory | None,
+    endpoints: list[EndpointInfo],
+    paths: dict[tuple[str, str], str],
+) -> None:
+    from bisect import bisect_left
+
+    if not inventory:
+        return
+    index: dict[tuple[str, str], list[tuple[str, str, int]]] = defaultdict(list)
+    for ep in endpoints:
+        module = paths.get((ep.repository_id, ep.file_path))
+        if (
+            not module
+            or not ep.repository_id
+            or ep.line_start < 1
+            or ep.method not in HTTP_METHODS
+            or not retained_path(ep.path, spring=True)
+        ):
+            continue
+        if len(module) <= 256 and all(
+            re.fullmatch(r"[A-Za-z0-9_.$-]+", part) and part not in {".", "..", ".git"}
+            for part in module.split("/")
+        ):
+            index[ep.repository_id, ep.method].append((ep.path, module, ep.line_start))
+    for rows in index.values():
+        rows.sort()
+    remaining = 256 * 1024
+    for file in inventory.files:
+        for route in file.routes:
+            info = route.coordinates
+            if not info or route.status != "resolved" or len(route.repository_ids) != 1:
+                continue
+            for pattern in info.upstream_paths:
+                prefix = pattern.endswith("/**")
+                key = pattern[:-2] if prefix else pattern
+                for method in info.methods:
+                    rows = index.get((route.repository_ids[0], method), [])
+                    start = bisect_left(rows, (key, "", 0))
+                    for path, module, line in rows[start : start + MAX_PATHS]:
+                        if not (path.startswith(key) if prefix else path == key):
+                            break
+                        ref = GatewayHandler(
+                            path=path, method=method, module_path=module, line=line
+                        )
+                        if (
+                            ref not in info.handlers
+                            and len(info.handlers) < MAX_PATHS
+                            and remaining >= (cost := len(path) + len(module) + 80)
+                        ):
+                            info.handlers.append(ref)
+                            remaining -= cost
+    inventory.digest = hashlib.sha256(
+        json.dumps(
+            inventory.model_dump(exclude={"digest"}), sort_keys=True, separators=(",", ":")
+        ).encode()
+        + inventory.digest.encode()
+    ).hexdigest()
 
 
 # (workspace repository ID, canonical root, repository-relative path, explicit declaration)
@@ -404,6 +690,7 @@ def review_gateway_configs(
     remaining_bytes = MAX_TOTAL_BYTES
     remaining_routes = MAX_ROUTES
     remaining_path_bytes = MAX_TOTAL_PATH_BYTES
+    remaining_host_bytes = MAX_TOTAL_PATH_BYTES
     # Give manifest-nominated files priority when discovery reaches the file budget.
     prioritized = sorted(inputs, key=lambda item: (not item[3], item[0], item[2]))
     for repository_id, root, path, explicit in prioritized[:MAX_FILES]:
@@ -439,8 +726,14 @@ def review_gateway_configs(
         kept = min(remaining_routes, len(file.routes))
         inventory.omitted_routes += len(file.routes) - kept
         del file.routes[kept:]
+        admitted = []
         for route in file.routes:
             if coordinates := route.coordinates:
+                host_bytes = sum(map(len, coordinates.external_hosts + coordinates.pool_targets))
+                if host_bytes > remaining_host_bytes:
+                    inventory.omitted_routes += 1
+                    continue
+                remaining_host_bytes -= host_bytes
                 retained = []
                 for pattern in coordinates.api_paths:
                     if len(pattern) <= remaining_path_bytes:
@@ -449,7 +742,17 @@ def review_gateway_configs(
                     else:
                         coordinates.truncated_paths += 1
                 coordinates.api_paths = retained
-        remaining_routes -= kept
+                coordinates.upstream_paths = [
+                    p for p in coordinates.upstream_paths if len(p) <= remaining_path_bytes
+                ]
+                for i, path_pattern in enumerate(coordinates.upstream_paths):
+                    if len(path_pattern) > remaining_path_bytes:
+                        del coordinates.upstream_paths[i:]
+                        break
+                    remaining_path_bytes -= len(path_pattern)
+            admitted.append(route)
+        file.routes = admitted
+        remaining_routes -= len(admitted)
         inventory.files.append(file)
     if not inventory.files and not inventory.omitted_files:
         return None

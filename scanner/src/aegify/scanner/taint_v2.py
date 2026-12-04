@@ -533,7 +533,9 @@ class StructuredTaintAnalyzer:
                     source = TaintSource(
                         variable=parameter,
                         file_path=context.definition.file_path,
-                        line=context.definition.line_start,
+                        line=context.definition.parameter_lines.get(
+                            parameter, context.definition.line_start
+                        ),
                         source_type="http_param",
                         in_function=context.definition.qualified_name,
                     )
@@ -654,6 +656,8 @@ class StructuredTaintAnalyzer:
                         continue
                     selections = [(pattern.sink_type, pattern.argument_index)]
                     break
+                if call.jdbc_sql_argument and context.ast.language == Language.JAVA:
+                    selections = [("sql_query", 0)]
                 xml = call.xml_invocation
                 if (
                     xml

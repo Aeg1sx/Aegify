@@ -98,3 +98,20 @@ test("optional route coordinates survive storage with sanitized host and API pat
   spring.files[0].routes[0].schema_path = "spring.cloud.gateway.routes";
   assert.equal(parseGatewayInventory(spring)?.files[0].routes[0].coordinates?.apiPaths.length, 2);
 });
+
+test("handler links require one exact endpoint, repository and logical source in the same scan", async () => {
+  const {linkedGatewayDetails} = await import("./gateway-inventory.ts");
+  const input = fixture();
+  const row = input.files[0].routes[0];
+  Object.assign(row, {status:"resolved", reason:"manifest_service_name", repository_ids:["catalog"],
+    coordinates:{upstream_host:"catalog", host_status:"recorded", api_paths:["/v1/orders"], withheld_paths:0, truncated_paths:0,
+      methods:["GET"], upstream_paths:["/v1/orders"],
+      handlers:[{module_path:"src/C.java", method:"GET", path:"/v1/orders", line:5, endpointId:"untrusted"}]}});
+  const ep = {id:"persisted", repositoryId:"catalog", filePath:"/ci/src/C.java", method:"GET", path:"/v1/orders", lineStart:5};
+  const sources = new Map([[ep.filePath,{repositoryId:"catalog",modulePath:"src/C.java"}]]);
+  for (const [rows, expected] of [[[ep],"persisted"], [[ep, {...ep,id:"duplicate"}],undefined], [[{...ep, repositoryId:"other"}],undefined]] as const) {
+    const review = parseGatewayInventory(input)!;
+    const details = linkedGatewayDetails(review, gatewayStorage(review).data.details, [...rows], sources);
+    assert.equal(JSON.parse(details).files[0].routes[0].coordinates.handlers[0].endpointId, expected);
+  }
+});

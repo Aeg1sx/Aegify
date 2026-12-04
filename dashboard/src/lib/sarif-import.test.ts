@@ -635,3 +635,26 @@ test("standalone PR scans follow the logical path across CI checkouts", async ()
   assert.equal((await importSarif(db,sample("/ci/pr",true),context)).fixCheck?.verdict,"not_detected");
   assert.equal((await importSarif(db,sample("/ci/pr",true,"other"),context)).fixCheck?.verdict,"inconclusive");
 }));
+
+test("automatic checks compare changed paths at the merge base and bind each verdict to the uploaded head", async () => identityDatabase(async db => {
+  const project = await db.project.create({ data: {name: "CI source heads"} });
+  const base = {...importContext(project.id), commitSha: "c".repeat(40)};
+  const sample = (empty: boolean) => {
+    const sarif = scopedReport({root: "/ci/src", empty, repositoryId: ""});
+    Object.assign(sarif.runs[0].properties, {analysisScope:"repository", reportingScope:{version:1, executedRules:["DEMO"], withheld:[]}});
+    return sarif;
+  };
+  await importSarif(db, sample(false), base);
+  const check = async (head: string, paths: string[], empty: boolean, partial = false) => {
+    const sarif = sample(empty);
+    Object.assign(sarif.runs[0].properties, {fixChange:{head, base:base.commitSha, paths}, ...(partial && {analysisScope:"files"})});
+    return (await importSarif(db, sarif, {...base, commitSha:head, branch:"repair", autoFixPr:4})).fixChecks;
+  };
+  const first = "a".repeat(40), second = "b".repeat(40);
+  assert.deepEqual(await check(first, ["src/app.py"], false), {head:first, detected:1, not_detected:0, inconclusive:0});
+  assert.deepEqual(await check(second, ["src/app.py"], true), {head:second, detected:0, not_detected:1, inconclusive:0});
+  assert.equal((await check(second, ["src/app.py"], true, true))?.inconclusive, 1);
+  assert.equal((await check(second, ["src/other.py"], true))?.not_detected, 0);
+  await assert.rejects(check("invalid", ["src/app.py"], false), /automatic PR/);
+  await assert.rejects(check(second, ["..\/escape"], false), /automatic PR/);
+}));

@@ -34,6 +34,8 @@ const reasonStatus = {
   no_manifest_owner: "unresolved",
   dynamic_or_unsupported_destination: "unresolved",
   kong_upstream_pool: "unresolved",
+  pool_manifest_owner: "resolved",
+  pool_multiple_owners: "ambiguous",
   unresolved_service_ref: "unresolved",
 } as const;
 
@@ -43,6 +45,11 @@ const diagnostics = [
 ] as const;
 
 export interface GatewayRouteCoordinates {
+  externalHosts?: string[];
+  methods?: string[];
+  upstreamPaths?: string[];
+  poolTargets?: string[];
+  handlers?: { method: string; path: string; modulePath: string; line: number; endpointId?: string }[];
   upstreamHost: string | null;
   hostStatus: "recorded" | "unavailable" | "withheld";
   apiPaths: string[];
@@ -124,11 +131,33 @@ function routeCoordinates(value: unknown, schema: string, reason: keyof typeof r
   requireValue(hostStatus === "recorded" || hostStatus === "unavailable" || hostStatus === "withheld");
   const upstreamHost = data.upstream_host;
   requireValue(hostStatus === "recorded" ? safeHost(upstreamHost) : upstreamHost === null);
-  const knownHost = reason === "manifest_service_name" || reason === "multiple_manifest_owners" || reason === "no_manifest_owner";
+  const knownHost = reason === "manifest_service_name" || reason === "multiple_manifest_owners" || reason === "no_manifest_owner" || reason === "pool_manifest_owner" || reason === "pool_multiple_owners";
   requireValue(knownHost === (hostStatus !== "unavailable"));
   const apiPaths = array(data.api_paths, 8);
   requireValue(apiPaths.every((item): item is string => safeApiPath(item, schema.startsWith("spring."))) && new Set(apiPaths).size === apiPaths.length);
-  return { upstreamHost: upstreamHost as string | null, hostStatus, apiPaths,
+  const list = (field: string, valid: (item: unknown) => item is string): string[] => {
+    const items = array(data[field] === undefined ? [] : data[field], 8);
+    requireValue(items.every(valid) && new Set(items).size === items.length);
+    return items;
+  };
+  const httpMethod = (item: unknown): item is string => typeof item === "string" && ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"].includes(item);
+  const methods = list("methods", httpMethod);
+  const externalHosts = list("external_hosts", safeHost);
+  const poolTargets = list("pool_targets", safeHost);
+  requireValue(Boolean(poolTargets.length) === ["pool_manifest_owner", "pool_multiple_owners"].includes(reason));
+  const upstreamPaths = list("upstream_paths", (s): s is string => safeApiPath(s, true));
+  const handlers = array(data.handlers === undefined ? [] : data.handlers, 8).map(value => {
+    const h = record(value);
+    requireValue(safeApiPath(h.path, true) && httpMethod(h.method) && methods.includes(h.method)
+      && typeof h.module_path === "string" && h.module_path.length <= 256
+      && h.module_path.split("/").every(p => /^[A-Za-z0-9_.$-]+$/.test(p) && ![".", "..", ".git"].includes(p)));
+    return { method: h.method, path: h.path, modulePath: h.module_path, line: count(h.line, 1) };
+  });
+  requireValue(!handlers.length || ((reason === "manifest_service_name" || reason === "pool_manifest_owner") &&
+    handlers.every(h => upstreamPaths.some(p => p === h.path || (p.endsWith("/**") && h.path.startsWith(p.slice(0, -2)))))));
+  return { ...(externalHosts.length && { externalHosts }), ...(methods.length && { methods }),
+    ...(poolTargets.length && { poolTargets }), ...(upstreamPaths.length && { upstreamPaths }), ...(handlers.length && { handlers }),
+    upstreamHost: upstreamHost as string | null, hostStatus, apiPaths,
     withheldPaths: count(data.withheld_paths), truncatedPaths: count(data.truncated_paths) };
 }
 
@@ -143,8 +172,8 @@ function route(value: unknown): GatewayRouteReview {
   requireValue(name === null || (typeof name === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(name)));
   const owners = array(row.repository_ids, 4096);
   requireValue(owners.every(validRepo) && new Set(owners).size === owners.length);
-  requireValue(reason === "manifest_service_name" ? owners.length === 1
-    : reason === "multiple_manifest_owners" ? owners.length >= 2 : owners.length === 0);
+  requireValue((reason === "manifest_service_name" || reason === "pool_manifest_owner") ? owners.length === 1
+    : (reason === "multiple_manifest_owners" || reason === "pool_multiple_owners") ? owners.length >= 2 : owners.length === 0);
   const coordinates = routeCoordinates(row.coordinates, schema, reason);
   return { ...(coordinates && { coordinates }), schema, name, document: count(row.document, 1), line: count(row.line, 1), status, reason, owners };
 }
@@ -163,6 +192,7 @@ export function parseGatewayInventory(value: unknown): GatewayReview | null {
   let ownerReferences = 0;
   let ownerCharacters = 0;
   let pathCharacters = 0;
+  let hostCharacters = 0;
   const files = array(input.files, 128).map((value): GatewayFileReview => {
     const file = record(value);
     requireValue(file.repository_id === "" || validRepo(file.repository_id));
@@ -184,8 +214,9 @@ export function parseGatewayInventory(value: unknown): GatewayReview | null {
     const routes = rows.map((value) => {
       const review = route(value);
       if (review.coordinates) {
-        for (const path of review.coordinates.apiPaths) pathCharacters += path.length;
-        requireValue(pathCharacters <= 256 * 1024);
+        for (const path of [...review.coordinates.apiPaths, ...(review.coordinates.upstreamPaths || [])]) pathCharacters += path.length;
+        for (const host of [...(review.coordinates.externalHosts || []), ...(review.coordinates.poolTargets || [])]) hostCharacters += host.length;
+        requireValue(pathCharacters <= 256 * 1024 && hostCharacters <= 256 * 1024);
       }
       ownerReferences += review.owners.length;
       requireValue(ownerReferences <= maxOwnerReferences);
@@ -209,6 +240,33 @@ export function gatewayStorage(review: GatewayReview) {
   const details = JSON.stringify({ digest, files });
   requireValue(new TextEncoder().encode(details).length <= maxDetailBytes);
   return { summary, data: { ...summary, details } };
+}
+
+/** Match only persisted endpoints and source identities from this import transaction. */
+export function linkedGatewayDetails(
+  review: GatewayReview, original: string,
+  endpoints: {id: string; repositoryId: string; filePath: string; method: string; path: string; lineStart: number}[],
+  sources: Map<string, {repositoryId: string; modulePath: string}>,
+): string {
+  const lookup = new Map<string, string | null>();
+  for (const endpoint of endpoints) {
+    const source = sources.get(endpoint.filePath);
+    if (!source || source.repositoryId !== endpoint.repositoryId) continue;
+    const key = JSON.stringify([source.repositoryId, source.modulePath, endpoint.method, endpoint.path, endpoint.lineStart]);
+    lookup.set(key, lookup.has(key) ? null : endpoint.id);
+  }
+  const files = review.files.map(file => ({...file, routes: file.routes.map(route => {
+    const info = route.coordinates;
+    if (!info?.handlers?.length || route.status !== "resolved" || route.owners.length !== 1) return route;
+    const handlers = info.handlers.map(handler => {
+      const key = JSON.stringify([route.owners[0], handler.modulePath, handler.method, handler.path, handler.line]);
+      const endpointId = lookup.get(key);
+      return endpointId ? {...handler, endpointId} : handler;
+    });
+    return {...route, coordinates: {...info, handlers}};
+  })}));
+  const details = JSON.stringify({digest: review.digest, files});
+  return new TextEncoder().encode(details).length <= maxDetailBytes ? details : original;
 }
 
 export function storedGatewayReview(row: (GatewaySummary & { details: string }) | null): GatewayReview | null {

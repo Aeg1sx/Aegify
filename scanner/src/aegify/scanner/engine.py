@@ -55,6 +55,7 @@ from aegify.scanner.dataflow import DataflowAnalyzer
 from aegify.scanner.endpoint_detector import EndpointDetector
 from aegify.scanner.gateway_inventory import (
     ConfigInput,
+    attach_gateway_handlers,
     config_inputs,
     conventional_config,
     review_gateway_configs,
@@ -738,6 +739,11 @@ class ScanEngine:
             )
             for ep in detected_endpoints
         ]
+        attach_gateway_handlers(
+            result.gateway_inventory,
+            result.endpoints,
+            {(ast.repository_id, ast.file_path): ast.module_path for ast in file_asts},
+        )
         self._emit_progress(
             3,
             "Detecting endpoints",

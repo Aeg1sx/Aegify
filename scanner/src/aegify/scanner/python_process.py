@@ -166,34 +166,40 @@ def _command_parts(
     return [PythonProcessPart(line=line, expression=expr) for line, expr in sorted(selected)]
 
 
-def _git_diff_revision_only(local: LocalValues, value: ast.expr, call: ast.Call) -> bool:
+def _git_revision_command(local: LocalValues, value: ast.expr, call: ast.Call) -> str:
     """Recognize read-only, literal argv with data operands after Git's option boundary."""
     if not isinstance(value, ast.List | ast.Tuple) or len(call.args) > 1:
-        return False
+        return ""
     # Unknown keyword forwarding, environment/executable overrides and callbacks
     # can affect what launches. Admit only ordinary output/timeout settings.
     allowed = {"args", "shell", "cwd", "text", "capture_output", "check", "timeout"}
     if any(kw.arg not in allowed for kw in call.keywords):
-        return False
+        return ""
     argv = value.elts
-    if len(argv) < 9 or [_text(arg) for arg in argv[:2]] != ["git", "diff"]:
-        return False
-    if _text(argv[-4]) != "--end-of-options" or _text(argv[-1]) != "--":
-        return False
-    options = {_text(arg) for arg in argv[2:-4]}
-    required = {"--name-only", "--no-ext-diff", "--no-textconv"}
-    if not required <= options or any(
-        not re.fullmatch(r"--diff-filter=[ACDMRTUXB]+", option)
-        for option in options - required - {"-z"}
-    ):
-        return False
-    revisions = argv[-3:-1]
+    command = _text(argv[1]) if len(argv) >= 2 and _text(argv[0]) == "git" else ""
+    if command == "merge-base":
+        if len(argv) != 5 or _text(argv[2]) != "--end-of-options":
+            return ""
+        revisions = argv[3:]
+    elif command == "diff":
+        if len(argv) < 9 or _text(argv[-4]) != "--end-of-options" or _text(argv[-1]) != "--":
+            return ""
+        options = {_text(arg) for arg in argv[2:-4]}
+        required = {"--name-only", "--no-ext-diff", "--no-textconv"}
+        if not required <= options or any(
+            not re.fullmatch(r"--diff-filter=[ACDMRTUXB]+", option)
+            for option in options - required - {"-z", "--no-renames"}
+        ):
+            return ""
+        revisions = argv[-3:-1]
+    else:
+        return ""
     names = {arg.id for arg in revisions if isinstance(arg, ast.Name)}
     if not names or not all(
         isinstance(arg, ast.Name) or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", _text(arg))
         for arg in revisions
     ):
-        return False
+        return ""
     for kw in call.keywords:
         if kw.arg in {"args", "shell"}:
             continue
@@ -203,7 +209,7 @@ def _git_diff_revision_only(local: LocalValues, value: ast.expr, call: ast.Call)
             cwd = kw.value
             if isinstance(cwd, ast.Name):
                 if cwd.id in names or not isinstance(local.assigned(cwd), ast.Constant):
-                    return False
+                    return ""
             elif isinstance(cwd, ast.Attribute) and isinstance(cwd.value, ast.Name):
                 owner = cwd.value.id
                 if (
@@ -216,12 +222,12 @@ def _git_diff_revision_only(local: LocalValues, value: ast.expr, call: ast.Call)
                         for node in local.scope.nodes
                     )
                 ):
-                    return False
+                    return ""
             elif not isinstance(cwd, ast.Constant):
-                return False
+                return ""
         elif not isinstance(kw.value, ast.Constant):
-            return False
-    return True
+            return ""
+    return command
 
 
 def _parameter(call: ast.Call, index: int, name: str) -> tuple[int, ast.expr] | None:
@@ -286,7 +292,7 @@ def process_calls(source: bytes) -> dict[tuple[int, int, int, int], PythonProces
             if not option and unpacked:
                 shell = None
             parts = []
-            git_revisions = False
+            git_command = ""
             if (
                 operand
                 and shell is False
@@ -300,7 +306,7 @@ def process_calls(source: bytes) -> dict[tuple[int, int, int, int], PythonProces
                 if not lines:
                     lines.update(node.lineno for node in scope.nodes if isinstance(node, ast.stmt))
                 parts = _command_parts(local, operand[1], call, lines)
-                git_revisions = _git_diff_revision_only(local, operand[1], call)
+                git_command = _git_revision_command(local, operand[1], call)
             argument_index = operand[0] if operand else None
             if argument_index is None and call.args and isinstance(call.args[0], ast.Starred):
                 argument_index = 0
@@ -310,7 +316,8 @@ def process_calls(source: bytes) -> dict[tuple[int, int, int, int], PythonProces
                     argument_index=argument_index,
                     shell=shell,
                     command_parts=parts,
-                    git_diff_revision_only=git_revisions,
+                    git_diff_revision_only=git_command == "diff",
+                    git_merge_base_revision_only=git_command == "merge-base",
                 )
             )
     return facts

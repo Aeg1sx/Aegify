@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { checkDetailLanguages } from "./detail-language-browser-check.mjs";
 import { URL } from "node:url";
 import { checkGraphEndpointLanguages } from "./graph-endpoint-language-browser-check.mjs";
-import { gatewayStorage, parseGatewayInventory } from "../src/lib/gateway-inventory.ts";
+import { gatewayStorage, linkedGatewayDetails, parseGatewayInventory } from "../src/lib/gateway-inventory.ts";
 
 export async function checkDashboardLanguages(browser, origin, sessions, db, projectId) {
   const context = await browser.createBrowserContext();
@@ -13,12 +13,20 @@ export async function checkDashboardLanguages(browser, origin, sessions, db, pro
       files: [{repository_id: "edge", path: "deploy/kong.yaml", sha256: "e".repeat(64), diagnostics: [], routes: [{
         schema_path: "kong.3.0", document: 1, line: 4, route_name: "orders", status: "resolved",
         reason: "manifest_service_name", repository_ids: ["Settings"], coordinates: {
+          external_hosts: ["edge.example.test"], methods: ["GET"], upstream_paths: ["/v1/**"],
+          handlers: [{method:"GET", path:"/v1/orders", module_path:"src/Orders.java", line:30}],
           upstream_host: "orders.internal.example", host_status: "recorded", api_paths: ["/Settings/orders"], withheld_paths: 0, truncated_paths: 0,
         },
       }]}],
     });
     assert.ok(inventory);
-    await db.scanGatewayInventory.create({data: {scanId: scan.id, ...gatewayStorage(inventory).data}});
+    const handler = await db.endpoint.create({data: {scanId: scan.id, repositoryId:"Settings",
+      filePath:"/ci/src/Orders.java", handlerFunction:"Orders.read", method:"GET", path:"/v1/orders", lineStart:30}});
+    const data = gatewayStorage(inventory).data;
+    data.details = linkedGatewayDetails(inventory, data.details, [handler], new Map([
+      [handler.filePath, {repositoryId:handler.repositoryId, modulePath:"src/Orders.java"}],
+    ]));
+    await db.scanGatewayInventory.create({data: {scanId: scan.id, ...data}});
     const file = "src/Settings/account.ts";
     const code = "const output = Settings;";
     const finding = await db.finding.create({data: {scanId: scan.id, ruleId: "LANG-STATIC", ruleName: "Settings",
@@ -66,7 +74,15 @@ export async function checkDashboardLanguages(browser, origin, sessions, db, pro
     await text("게이트웨이 경로와 연결된 업스트림 저장소");
     await text("업스트림 호스트");
     await text("orders.internal.example");
+    await text("edge.example.test");
+    await text("전달 경로 패턴");
+    await text("src/Orders.java:30");
     await text("/Settings/orders");
+    const handlerLink = 'a[href="/endpoints/' + handler.id + '"]';
+    assert.equal(await page.$eval(handlerLink, link => link.textContent), "src/Orders.java:30");
+    await page.click(handlerLink);
+    await page.waitForFunction(path => globalThis.location.pathname === path, {}, "/endpoints/" + handler.id);
+    await text("Orders.read");
     await open("/audit?actor=Settings&action=locale.fixture");
     await text("감사 로그");
     assert.equal(await page.$eval('input[name="actor"]', input => input.value), "Settings");
