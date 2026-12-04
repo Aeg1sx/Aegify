@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FolderGit2, Route, Server } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
 import type { GatewayRouteReview } from "@/lib/gateway-inventory";
@@ -36,6 +37,6 @@ export function GatewayRouteCoordinates({ route, flow = false }: { route: Gatewa
     </> : <>{host}{paths}</>}
     {evidence.upstreamPaths?.length ? <div className={styles.stop}><dt>{t("Forwarded path patterns")}</dt><dd><ul>{evidence.upstreamPaths.map(p => <li key={p}><code>{p}</code></li>)}</ul></dd></div> : null}
     {evidence.poolTargets?.length ? <div className={styles.stop}><dt>{t("Upstream targets")}</dt><dd>{evidence.poolTargets.join(", ")}</dd></div> : null}
-    {evidence.handlers?.length ? <div className={styles.stop}><dt>{t("Matching source handlers")}</dt><dd><ul>{evidence.handlers.map(h => <li key={JSON.stringify(h)}><code>{h.method} {h.path}</code><br/><code>{h.modulePath}:{h.line}</code></li>)}</ul></dd></div> : null}
+    {evidence.handlers?.length ? <div className={styles.stop}><dt>{t("Matching source handlers")}</dt><dd><ul>{evidence.handlers.map(h => <li key={JSON.stringify(h)}><code>{h.method} {h.path}</code><br/><code>{h.endpointId ? <Link className="text-primary underline underline-offset-2" href={"/endpoints/" + encodeURIComponent(h.endpointId)}>{h.modulePath}:{h.line}</Link> : <>{h.modulePath}:{h.line}</>}</code></li>)}</ul></dd></div> : null}
   </dl>;
 }

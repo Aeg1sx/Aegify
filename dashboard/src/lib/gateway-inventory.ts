@@ -49,7 +49,7 @@ export interface GatewayRouteCoordinates {
   methods?: string[];
   upstreamPaths?: string[];
   poolTargets?: string[];
-  handlers?: { method: string; path: string; modulePath: string; line: number }[];
+  handlers?: { method: string; path: string; modulePath: string; line: number; endpointId?: string }[];
   upstreamHost: string | null;
   hostStatus: "recorded" | "unavailable" | "withheld";
   apiPaths: string[];
@@ -240,6 +240,33 @@ export function gatewayStorage(review: GatewayReview) {
   const details = JSON.stringify({ digest, files });
   requireValue(new TextEncoder().encode(details).length <= maxDetailBytes);
   return { summary, data: { ...summary, details } };
+}
+
+/** Match only persisted endpoints and source identities from this import transaction. */
+export function linkedGatewayDetails(
+  review: GatewayReview, original: string,
+  endpoints: {id: string; repositoryId: string; filePath: string; method: string; path: string; lineStart: number}[],
+  sources: Map<string, {repositoryId: string; modulePath: string}>,
+): string {
+  const lookup = new Map<string, string | null>();
+  for (const endpoint of endpoints) {
+    const source = sources.get(endpoint.filePath);
+    if (!source || source.repositoryId !== endpoint.repositoryId) continue;
+    const key = JSON.stringify([source.repositoryId, source.modulePath, endpoint.method, endpoint.path, endpoint.lineStart]);
+    lookup.set(key, lookup.has(key) ? null : endpoint.id);
+  }
+  const files = review.files.map(file => ({...file, routes: file.routes.map(route => {
+    const info = route.coordinates;
+    if (!info?.handlers?.length || route.status !== "resolved" || route.owners.length !== 1) return route;
+    const handlers = info.handlers.map(handler => {
+      const key = JSON.stringify([route.owners[0], handler.modulePath, handler.method, handler.path, handler.line]);
+      const endpointId = lookup.get(key);
+      return endpointId ? {...handler, endpointId} : handler;
+    });
+    return {...route, coordinates: {...info, handlers}};
+  })}));
+  const details = JSON.stringify({digest: review.digest, files});
+  return new TextEncoder().encode(details).length <= maxDetailBytes ? details : original;
 }
 
 export function storedGatewayReview(row: (GatewaySummary & { details: string }) | null): GatewayReview | null {

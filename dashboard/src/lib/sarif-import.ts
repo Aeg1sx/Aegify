@@ -2,7 +2,7 @@ import { verifyFix, type FixReference, type FixVerdict } from "./fix-verificatio
 import { readOperationsPolicy } from "./operations-policy.ts";
 import { serviceCoverage } from "./service-coverage.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { parseGatewayInventory, gatewayStorage, GatewayInventoryError, type GatewaySummary } from "./gateway-inventory.ts";
+import { parseGatewayInventory, gatewayStorage, linkedGatewayDetails, GatewayInventoryError, type GatewaySummary } from "./gateway-inventory.ts";
 import { flowLineExcerpt, normalizeFindingClassification, normalizeFindingEvidence, normalizeSourceSnippet, scanCoverageForRun, scanHealthForRun, workspaceSnapshotForRun } from "./sarif-evidence.ts";
 import { classifyFindingBaseline, findingIdentityScope, findingMessageDigest, legacyFindingFingerprint, relativeIdentityPath, stableFindingFingerprint } from "./finding-lifecycle.ts";
 import { migrateFindingIdentities, readFindingIdentities } from "./finding-identity-import.ts";
@@ -325,7 +325,7 @@ function readReport(value: unknown) {
   if (!bounded(run.tool.driver.rules, 10_000) || !bounded(run.properties?.callGraph?.nodes, 50_000) || !bounded(run.properties?.callGraph?.edges, 200_000) || !bounded(run.properties?.endpoints, 10_000)) throw new SarifValidationError("Report graph, rule or endpoint limits exceeded.");
   try {
     const review = parseGatewayInventory(run.properties?.gatewayInventory);
-    return { report, gateway: review ? gatewayStorage(review) : null, gatewayFiles: review?.files || [] };
+    return { report, gateway: review ? { ...gatewayStorage(review), review } : null, gatewayFiles: review?.files || [] };
   } catch (error) {
     if (error instanceof GatewayInventoryError) throw new SarifValidationError(error.message);
     throw error;
@@ -406,7 +406,6 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
     const scan = context.scanId
       ? await tx.scan.update({ where: { id: context.scanId }, data: metadata })
       : await tx.scan.create({ data: metadata });
-    if (gateway) await tx.scanGatewayInventory.create({ data: { scanId: scan.id, ...gateway.data } });
     if (scanHealth.repositoryCoverage?.length) {
       await tx.scanRepositoryCoverage.createMany({ data: scanHealth.repositoryCoverage.map((row) => ({ scanId: scan.id, ...row })) });
     }
@@ -724,6 +723,7 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
     }
 
     // Store endpoints if present
+    const gatewayData = gateway && { ...gateway.data };
     const endpointsData = run.properties?.endpoints;
 
     if (endpointsData && endpointsData.length > 0) {
@@ -800,8 +800,17 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
           runtimeEvidence: JSON.stringify(runtimeEvidence),
         };
       });
-      await tx.endpoint.createMany({ data: epRecords });
+      if (gateway && gatewayData && gatewayFiles.some(file => file.routes.some(route => route.coordinates?.handlers?.length))) {
+        const saved = await tx.endpoint.createManyAndReturn({data: epRecords, select: {
+          id:true, repositoryId:true, filePath:true, method:true, path:true, lineStart:true,
+        }});
+        gatewayData.details = linkedGatewayDetails(gateway.review, gatewayData.details, saved, analyzedSourceByPath);
+      } else {
+        await tx.endpoint.createMany({ data: epRecords });
+      }
     }
+
+    if (gatewayData) await tx.scanGatewayInventory.create({ data: { scanId: scan.id, ...gatewayData } });
 
     // Upsert rules
     for (const [ruleId, rule] of canManageWorkspace ? ruleMap : []) {
