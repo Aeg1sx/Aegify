@@ -1,3 +1,4 @@
+import { readOperationsPolicy, requiresApproval } from "./operations-policy.ts";
 import { createHash } from "node:crypto";
 import type { Finding, FindingIdentity, Prisma, PrismaClient } from "@prisma/client";
 import { writeTransaction } from "./database-runtime.ts";
@@ -54,6 +55,7 @@ export async function readFindingWorkflow(db: Prisma.TransactionClient, finding:
 }
 
 interface WorkflowPatch {
+  decision?: "approve" | "reject";
   expectedVersion: string;
   management: Partial<Pick<Management, "owner" | "dueAt" | "priority" | "tags">>;
   status?: Status;
@@ -72,10 +74,15 @@ function dateField(value: unknown, label: string): Date | null {
 
 export function parseFindingWorkflowPatch(body: Record<string, unknown> | null): WorkflowPatch {
   if (!body) throw new FindingWorkflowError("Provide a bounded JSON object.");
-  const fields = new Set(["expectedVersion", "status", "reason", "expiresAt", "owner", "dueAt", "priority", "tags", "resolveWorkflowReview"]);
+  const fields = new Set(["expectedVersion", "status", "reason", "expiresAt", "owner", "dueAt", "priority", "tags", "resolveWorkflowReview", "decision"]);
   if (Object.keys(body).some((field) => !fields.has(field))) throw new FindingWorkflowError("Unexpected workflow field.");
   if (typeof body.expectedVersion !== "string" || !body.expectedVersion || body.expectedVersion.length > 200) throw new FindingWorkflowError("Reload the finding and supply its current workflow version.");
   const patch: WorkflowPatch = { expectedVersion: body.expectedVersion, management: {}, resolveWorkflowReview: false };
+  if (body.decision !== undefined) {
+    if ((body.decision !== "approve" && body.decision !== "reject") || Object.keys(body).length !== 2)
+      throw new FindingWorkflowError("Provide only a decision and the current version.");
+    return { ...patch, decision: body.decision };
+  }
   if (body.owner !== undefined) {
     if (typeof body.owner !== "string" || body.owner.length > 200 || /[\x00-\x1f]/.test(body.owner)) throw new FindingWorkflowError("Invalid owner or team.");
     patch.management.owner = body.owner.trim();
@@ -121,24 +128,52 @@ export async function updateFindingWorkflow(db: PrismaClient, principal: AccessP
     if (!identity && patch.expiresAt) throw new FindingWorkflowError("Time-bounded triage requires a default-branch finding identity.");
     const actorId = currentPrincipal.userId || "development";
     const actor = currentPrincipal.email || actorId;
-    const occurrenceData = { ...patch.management, ...(patch.status ? { status: patch.status } : {}) };
+    const evidence = identity && JSON.stringify([identity.fingerprint, identity.lastSeverity, identity.lastEvidenceState, identity.lastMessageDigest]);
+    let decisionPatch = patch;
+    if (patch.decision) {
+      if (!identity || !projectId || !finding.isCurrent || finding.scanId !== identity.lastSeenScanId)
+        throw new FindingWorkflowError("Review the latest default-branch observation.", 409);
+      await authorizeProject(tx, currentPrincipal, projectId, "maintainer");
+      const pending = await tx.exceptionRequest.findUnique({ where: { identityId: identity.id } });
+      if (!pending || pending.requester === actorId) throw new FindingWorkflowError("A different maintainer must review the pending request.", 409);
+      await tx.exceptionRequest.delete({ where: { identityId: identity.id } });
+      const approve = patch.decision === "approve";
+      if (approve && (identity.workflowRevision !== pending.revision || evidence !== pending.evidence || identity.absentAt || pending.expiresAt && pending.expiresAt <= new Date()))
+        throw new FindingWorkflowError("This request is stale. Request a new review.", 409);
+      await tx.auditEvent.create({ data: { projectId, actorId, action: approve ? "finding.exception.approved" : "finding.exception.rejected", targetId: identity.id,
+        details: JSON.stringify({ findingId, requester: pending.requester, reason: pending.reason, status: pending.status, expiresAt: pending.expiresAt }) } });
+      if (!approve) {
+        const updated = await tx.findingIdentity.update({ where: { id: identity.id }, data: { workflowRevision: { increment: 1 } } });
+        return { ...finding, workflow: findingWorkflow(finding, updated) };
+      }
+      decisionPatch = { ...patch, status: pending.status as Status, reason: pending.reason, expiresAt: pending.expiresAt };
+    } else if (projectId && patch.status && ["accepted_risk", "false_positive"].includes(patch.status) &&
+      requiresApproval(await readOperationsPolicy(tx, projectId), identity?.lastSeverity || finding.severity)) {
+      if (!identity || !finding.isCurrent || finding.scanId !== identity.lastSeenScanId || identity.absentAt || Object.keys(patch.management).length) throw new FindingWorkflowError("Request a separate exception on a current default-branch finding.", 409);
+      const updated = await tx.findingIdentity.update({ where: { id: identity.id }, data: { workflowRevision: { increment: 1 } } });
+      const data = { requester: actorId, evidence: evidence!, revision: updated.workflowRevision, status: patch.status, reason: patch.reason || "", expiresAt: patch.expiresAt, createdAt: new Date() };
+      await tx.exceptionRequest.upsert({ where: { identityId: identity.id }, create: { identityId: identity.id, ...data }, update: data });
+      await tx.auditEvent.create({ data: { projectId, actorId, action: "finding.exception.requested", targetId: identity.id, details: JSON.stringify({ findingId, ...data }) } });
+      return { ...finding, workflow: findingWorkflow(finding, updated), pendingApproval: true };
+    }
+    const occurrenceData = { ...decisionPatch.management, ...(decisionPatch.status ? { status: decisionPatch.status } : {}) };
     if (identity) {
       const changed = await tx.findingIdentity.updateMany({ where: { id: identity.id, projectId: identity.projectId, workflowRevision: identity.workflowRevision },
         data: { ...occurrenceData, workflowRevision: { increment: 1 },
-          ...(patch.resolveWorkflowReview ? { workflowNeedsReview: false } : {}),
-          ...(patch.status ? { triageReason: patch.reason, triageActor: actor, triageExpiresAt: patch.expiresAt } : {}),
+          ...(decisionPatch.resolveWorkflowReview ? { workflowNeedsReview: false } : {}),
+          ...(decisionPatch.status ? { triageReason: decisionPatch.reason, triageActor: actor, triageExpiresAt: decisionPatch.expiresAt } : {}),
         } });
       if (changed.count !== 1) throw new FindingWorkflowError("This finding changed while saving. Reload it before saving.", 409);
       await tx.finding.updateMany({ where: { identityId: identity.id, isCurrent: true, scan: { projectId } }, data: occurrenceData });
-      if (patch.status) await tx.findingTriageEvent.create({ data: { identityId: identity.id, fromStatus: identity.status,
-        toStatus: patch.status, reason: patch.reason, actor, expiresAt: patch.expiresAt } });
+      if (decisionPatch.status) await tx.findingTriageEvent.create({ data: { identityId: identity.id, fromStatus: identity.status,
+        toStatus: decisionPatch.status, reason: decisionPatch.reason, actor, expiresAt: decisionPatch.expiresAt } });
     } else await tx.finding.update({ where: { id: finding.id }, data: occurrenceData });
     const assignmentBefore = { owner: before.owner, dueAt: before.dueAt, priority: before.priority, tags: before.tags };
     await tx.auditEvent.create({ data: { projectId, actorId, action: "finding.workflow.updated", targetId: identity?.id || finding.id,
       details: JSON.stringify({ findingId, scope: before.scope, fields: Object.keys(occurrenceData),
-        ...(patch.status ? { fromStatus: before.status, toStatus: patch.status, reason: patch.reason } : {}),
-        ...(Object.keys(patch.management).length ? { assignment: { before: assignmentBefore, after: { ...assignmentBefore, ...patch.management } } } : {}),
-        assignmentReviewed: patch.resolveWorkflowReview }),
+        ...(decisionPatch.status ? { fromStatus: before.status, toStatus: decisionPatch.status, reason: decisionPatch.reason } : {}),
+        ...(Object.keys(decisionPatch.management).length ? { assignment: { before: assignmentBefore, after: { ...assignmentBefore, ...decisionPatch.management } } } : {}),
+        assignmentReviewed: decisionPatch.resolveWorkflowReview }),
     } });
     const updated = await tx.finding.findUniqueOrThrow({ where: { id: finding.id } });
     const updatedIdentity = identity ? await tx.findingIdentity.findUniqueOrThrow({ where: { id: identity.id } }) : null;

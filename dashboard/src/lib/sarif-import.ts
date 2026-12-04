@@ -1,3 +1,6 @@
+import { verifyFix, type FixReference, type FixVerdict } from "./fix-verification.ts";
+import { readOperationsPolicy } from "./operations-policy.ts";
+import { serviceCoverage } from "./service-coverage.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { parseGatewayInventory, gatewayStorage, GatewayInventoryError, type GatewaySummary } from "./gateway-inventory.ts";
 import { flowLineExcerpt, normalizeFindingClassification, normalizeFindingEvidence, normalizeSourceSnippet, scanCoverageForRun, scanHealthForRun, workspaceSnapshotForRun } from "./sarif-evidence.ts";
@@ -261,6 +264,7 @@ function artifactSourcePath(uri: unknown, encoding: unknown): string {
   return path;
 }
 export interface ImportReceipt {
+  fixCheck?: FixVerdict;
   gatewayInventory?: GatewaySummary;
   scanId: string;
   findingsCount: number;
@@ -268,6 +272,7 @@ export interface ImportReceipt {
   baseline: Record<string, number>;
 }
 export interface ImportContext {
+  fixReference?: FixReference;
   projectId: string | null;
   repository: string;
   branch: string;
@@ -317,7 +322,7 @@ function readReport(value: unknown) {
   if (!bounded(run.tool.driver.rules, 10_000) || !bounded(run.properties?.callGraph?.nodes, 50_000) || !bounded(run.properties?.callGraph?.edges, 200_000) || !bounded(run.properties?.endpoints, 10_000)) throw new SarifValidationError("Report graph, rule or endpoint limits exceeded.");
   try {
     const review = parseGatewayInventory(run.properties?.gatewayInventory);
-    return { report, gateway: review ? gatewayStorage(review) : null };
+    return { report, gateway: review ? gatewayStorage(review) : null, gatewayFiles: review?.files || [] };
   } catch (error) {
     if (error instanceof GatewayInventoryError) throw new SarifValidationError(error.message);
     throw error;
@@ -330,7 +335,7 @@ export function validateSarifReport(value: unknown): SARIFReport {
 
 /** All findings, identities, graphs, absence, audit and job completion publish together. */
 export async function importSarif(db: PrismaClient, report: unknown, context: ImportContext): Promise<ImportReceipt> {
-  const { report: sarif, gateway } = readReport(report);
+  const { report: sarif, gateway, gatewayFiles } = readReport(report);
   const { projectId, repository, branch, commitSha, actorId, canManageWorkspace = false } = context;
   if (repository.length > 2048 || branch.length > 255 || commitSha.length > 128) throw new SarifValidationError("Scan metadata exceeds the size limit.");
   const run = sarif.runs[0];
@@ -355,6 +360,18 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
     const project = projectId ? await tx.project.findUnique({ where: { id: projectId } }) : null;
     if (projectId && (!project || project.archived)) throw new SarifValidationError("Select an active project.");
     const isDefaultBranch = Boolean(branch && branch === project?.defaultBranch);
+    const policy = projectId ? await readOperationsPolicy(tx, projectId) : null;
+    const reference = context.fixReference;
+    if (reference && (!projectId || !branch || isDefaultBranch || !repository || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(commitSha) ||
+      !Number.isSafeInteger(reference.pullRequest) || reference.pullRequest < 1 || reference.pullRequest > 2147483647 ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(reference.findingId))) throw new SarifValidationError("Fix verification needs a finding, PR number, repository, feature branch and full commit SHA.");
+    const original = reference && projectId ? await tx.finding.findFirst({
+      where: { id: reference.findingId, identityId: { not: "" }, scan: { projectId, repository, branch: project!.defaultBranch } },
+      select: { identityId: true, fingerprint: true, ruleId: true, repositoryId: true, modulePath: true, filePath: true },
+    }) : null;
+    const fixIdentity = original ? await tx.findingIdentity.findFirst({ where: { id: original.identityId, projectId: projectId! } }) : null;
+    if (reference && !fixIdentity) throw new SarifValidationError("The referenced default-branch finding is unavailable in this repository.");
+
     const metadata = {
       repository, branch, commitSha, status: "running", progressPhaseName: "Importing evidence",
       filesScanned: scanHealth.repositoryCoverage ? scanHealth.analyzedFiles.length : invocation?.properties?.filesScanned || 0,
@@ -511,11 +528,12 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
         ]),
       );
 
+      const observedAt = new Date();
       const identityWrites = [...uniqueFindings].map(([fingerprint, finding]) => {
         const existing = existingByFingerprint.get(fingerprint);
         const baselineState = baselineByFingerprint.get(fingerprint) || "new";
         const triageExpired = Boolean(
-          existing?.triageExpiresAt && existing.triageExpiresAt <= new Date(),
+          existing?.triageExpiresAt && existing.triageExpiresAt <= observedAt,
         );
         const reopened = baselineState === "regressed" &&
           ["fixed", "false_positive"].includes(existing?.status || "");
@@ -533,6 +551,7 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
             repositoryId: finding.repositoryId,
             modulePath: finding.modulePath,
             status,
+            ...(policy?.days[finding.severity] ? { dueAt: new Date(scan.createdAt.getTime() + policy.days[finding.severity] * 86_400_000) } : {}),
             lastSeenScanId: scan.id,
             lastSeverity: finding.severity,
             lastEvidenceState: finding.evidenceState,
@@ -547,7 +566,7 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
             ...(reopened || triageExpired ? {
               workflowRevision: { increment: 1 }, triageReason: "", triageActor: "", triageExpiresAt: null,
             } : {}),
-            lastSeenAt: new Date(),
+            lastSeenAt: observedAt,
             lastSeenScanId: scan.id,
             occurrenceCount: { increment: 1 },
             absentAt: null,
@@ -567,7 +586,7 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
         if (!existing) return [];
         const baselineState = baselineByFingerprint.get(fingerprint);
         const triageExpired = Boolean(
-          existing.triageExpiresAt && existing.triageExpiresAt <= new Date(),
+          existing.triageExpiresAt && existing.triageExpiresAt <= observedAt,
         );
         const regressed = baselineState === "regressed" &&
           ["fixed", "false_positive"].includes(existing.status);
@@ -587,6 +606,11 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
       for (let i = 0; i < systemTriageEvents.length; i += IDENTITY_WRITE_CHUNK) {
         for (const write of systemTriageEvents.slice(i, i + IDENTITY_WRITE_CHUNK)) await write;
       }
+      const expired = [...uniqueFindings.keys()].map(key => existingByFingerprint.get(key)).filter(row => row?.triageExpiresAt && row.triageExpiresAt <= observedAt);
+      if (expired.length) await tx.auditEvent.createMany({ data: expired.map(row => ({
+        projectId, actorId: "aegify-system", action: "finding.exception.expired", targetId: row!.id,
+        details: JSON.stringify({ scanId: scan.id, previousStatus: row!.status, expiresAt: row!.triageExpiresAt }),
+      })) });
       const persistedIdentities = await readFindingIdentities(tx, projectId, fingerprints);
       const identityByFingerprint = new Map(
         persistedIdentities.map((identity) => [identity.fingerprint, identity]),
@@ -808,6 +832,13 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
         return counts;
       }, {}),
     };
+    if (fixIdentity && original && reference) {
+      const result = verifyFix(original, scanHealth, findings);
+      await tx.fixCheck.create({ data: { scanId: scan.id, identityId: fixIdentity.id, pullRequest: reference.pullRequest, ...result } });
+      receipt.fixCheck = result;
+    }
+    const coverageRows = serviceCoverage(scanHealth, policy?.services || [], gatewayFiles);
+    if (coverageRows.length) await tx.serviceCoverage.createMany({ data: coverageRows.map(row => ({ ...row, scanId: scan.id })) });
     await context.onPublished?.(tx, receipt);
     return receipt;
   }, { timeout: 60_000, maxWait: 10_000 });

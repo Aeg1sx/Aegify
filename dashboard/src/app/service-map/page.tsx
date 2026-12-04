@@ -1,3 +1,4 @@
+import { ServiceCoverageTable } from "@/components/service-coverage-table";
 import { StyledSelect } from "@/components/ui/styled-select";
 import { getTranslator } from "@/lib/i18n-server";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import { boundedInteger } from "@/lib/finding-view";
 import { ServiceTopology } from "@/components/service-topology";
 import styles from "./topology.module.css";
 
-type Inputs = Promise<{ scanId?: string; page?: string }>;
+type Inputs = Promise<{ scanId?: string; page?: string; coveragePage?: string }>;
 
 export default async function ServiceMapPage({ searchParams }: { searchParams: Inputs }) {
   const { t } = await getTranslator();
@@ -18,7 +19,7 @@ export default async function ServiceMapPage({ searchParams }: { searchParams: I
   if (access instanceof Response) redirect("/auth/signin");
   const params = await searchParams;
   const page = boundedInteger(typeof params.page === "string" ? params.page : null, 1, 100_000);
-  const where = { AND: [scanScope(access), { gatewayInventory: { isNot: null } }] };
+  const where = { AND: [scanScope(access), { OR: [{ gatewayInventory: { isNot: null } }, { serviceCoverage: { some: {} } }] }] };
   const [scans, total] = await Promise.all([
     prisma.scan.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, skip: (page - 1) * 20,
       select: { id: true, repository: true, createdAt: true, project: { select: { name: true } } } }),
@@ -46,8 +47,9 @@ export default async function ServiceMapPage({ searchParams }: { searchParams: I
         </StyledSelect><input type="hidden" name="page" value={page}/><button type="submit">{t("Open")}</button></form>
         {total > 20 && <nav aria-label={t("Gateway scan pages")}>{page > 1 && <Link href={"/service-map?page=" + (page - 1)}>{t("Newer")}</Link>}<span>{t("Page {page} of {pages}", { page, pages: Math.ceil(total / 20) })}</span>{page * 20 < total && <Link href={"/service-map?page=" + (page + 1)}>{t("Older")}</Link>}</nav>}
       </div>
-      <ServiceTopology key={scan.id} scanId={scan.id} inventory={storedGatewayReview(scan.gatewayInventory)}
-        coverage={scan.repositoryCoverage} counts={Object.fromEntries(counts.map(row => [row.repositoryId, row._count]))} />
+      {scan.gatewayInventory && <ServiceTopology key={scan.id} scanId={scan.id} inventory={storedGatewayReview(scan.gatewayInventory)}
+        coverage={scan.repositoryCoverage} counts={Object.fromEntries(counts.map(row => [row.repositoryId, row._count]))} />}
+      <ServiceCoverageTable scanId={scan.id} page={boundedInteger(params.coveragePage ?? null, 1, 100_000)} />
     </>}
   </div>;
 }

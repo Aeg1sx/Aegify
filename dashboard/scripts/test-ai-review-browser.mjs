@@ -14,6 +14,7 @@ import { checkStyledPickers } from "./styled-select-browser-check.mjs";
 import { checkDashboardLanguages } from "./language-browser-check.mjs";
 import { checkFindingFlowPath } from "./finding-flow-path-browser-check.mjs";
 import { checkFindingRowSelection } from "./finding-row-browser-check.mjs";
+import { checkFindingOperations } from "./finding-operations-browser-check.mjs";
 import { checkRepositoryCoverage } from "./repository-coverage-browser-check.mjs";
 import { checkAgentHandoff } from "./agent-handoff-browser-check.mjs";
 import { runAccessIntegration } from "./test-project-access.mjs";
@@ -1810,6 +1811,7 @@ try {
       assert.ok(exported.includes("Owned test binding with a synthetic value.") && exported.includes("This scan observation")); checks++;
       await checkFindingRowSelection(page, db, call, origin, projectId);
       await checkDashboardLanguages(browser, origin, { projectMember: cookies.alice, workspaceAdmin: cookies.root }, db, projectId);
+      await checkFindingOperations(page, db, origin, call);
       await checkRepositoryCoverage(page, db, origin, call, projectId);
       await checkFindingFlowPath(page, db, origin, call, projectId);
       await checkHistoricalReport(page, db, projectId, origin, dirname(reportPath));

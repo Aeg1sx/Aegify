@@ -82,3 +82,22 @@ def test_upload_command_fails_closed_without_credentials(tmp_path, monkeypatch) 
     result = CliRunner().invoke(app, ["upload", str(report)])
     assert result.exit_code == 4
     assert "AEGIFY_UPLOAD_TOKEN" in result.output
+
+
+def test_fix_reference_requires_a_verification_receipt() -> None:
+    receipt = {"scanId": "synthetic", "findingsCount": 0}
+    opener = MagicMock()
+    with patch("aegify.reporter.dashboard.build_opener", return_value=opener):
+        opener.open.return_value = io.BytesIO(json.dumps(receipt).encode())
+        with pytest.raises(DashboardUploadError, match="fix verification receipt"):
+            upload_sarif(
+                b"{}", "https://dashboard.example.test", "test", fix_for="finding", pull_request=12
+            )
+        check = {"verdict": "inconclusive", "reason": "Incomplete scan scope"}
+        opener.open.return_value = io.BytesIO(json.dumps({**receipt, "fixCheck": check}).encode())
+        uploaded = upload_sarif(
+            b"{}", "https://dashboard.example.test", "test", fix_for="finding", pull_request=12
+        )
+        assert uploaded["fixCheck"] == check
+        request = opener.open.call_args.args[0]
+        assert "fixFor=finding&pullRequest=12" in request.full_url

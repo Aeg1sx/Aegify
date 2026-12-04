@@ -2,11 +2,13 @@
 
 from pathlib import Path
 
+import networkx as nx
 import pytest
 
 from aegify.rules.base import get_registry
 from aegify.rules.registry import load_builtin_rules
 from aegify.rules.yaml_rule import load_yaml_rules
+from aegify.scanner.ast_parser import ASTParser
 
 RULES_DIR = Path(__file__).parent.parent.parent / "rules"
 
@@ -111,3 +113,28 @@ class TestExpandedYAMLRules:
                 assert rule.definition.cwe_id > 0, (
                     f"Rule {rule.definition.id} has invalid CWE: {rule.definition.cwe_id}"
                 )
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("const [reply] = await Promise.all([page.waitForResponse(check)]);", False),
+        ("const values = await Promise.all(tasks); res.json(values);", False),
+        ("const rows = User.all(); await page.waitForResponse(check);", False),
+        ("const rows = db.query('SELECT * FROM profiles'); count(rows);", False),
+        ("const rows = db.query('SELECT * FROM profiles'); res.json(rows);", True),
+        ("const rows = User.findAll(); res.json(rows);", True),
+        ("const rows = User.all(); return new Response(JSON.stringify(rows));", True),
+    ],
+)
+def test_excessive_data_requires_query_and_response(tmp_path, source, expected):
+    path = tmp_path / "handler.js"
+    path.write_text(source)
+    ast = ASTParser().parse_file(path)
+    assert ast is not None
+    rule = next(
+        rule
+        for rule in load_yaml_rules(RULES_DIR / "api-security/excessive_data.yml")
+        if rule.definition.id == "AEG-API-DATA-001"
+    )
+    assert bool(rule.evaluate([ast], nx.MultiDiGraph(), [])) is expected

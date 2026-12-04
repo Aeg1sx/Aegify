@@ -19,16 +19,10 @@ rules:
     patterns:
       - pattern_type: "sequence"
         steps:
-          - match: "(SELECT\\s+\\*|Model\\.objects\\.all\\(|findAll\\(\\{?\\}?\\)|find\\(\\{?\\}?\\)|\\w+\\.all\\b|fetchAll|getAll)"
-          - match: "(jsonify|json\\.dumps|res\\.json|response\\.json|JsonResponse|Response\\(|return.*json|render.*json|c\\.JSON|ctx\\.JSON)"
+          - match: '(SELECT\s+\*|Model\.objects\.all\(|findAll\(\{?\}?\)|find\(\{?\}?\)|\b(?!Promise\b)\w+\.all\b|fetchAll|getAll)'
+          - match: '(\bjsonify\b|\bjson\.dumps\b|\bres\.json\b|\bresponse\.json\b|\b(?:JsonResponse|JSONResponse|HttpResponse|Response)\(|\b(?:to_json|as_json)\b|return.*json|render.*json|\bc\.JSON\b|\bctx\.JSON\b)'
         condition: "no_serializer_between_steps"
-        negative_match: "(Serializer|Schema|DTO|Transformer|Presenter|select\\(|only\\(|values\\(|pluck\\(|map\\(|pick\\()"
-      - pattern_type: "regex"
-        match: "(cursor\\.execute|db\\.query|db\\.run|connection\\.execute)\\(['\"]\\s*SELECT\\s+\\*\\s+FROM"
-      - pattern_type: "regex"
-        match: "(objects\\.all\\(\\)|find\\(\\{\\}\\)|findAll\\(\\)).*\\n.*?(jsonify|res\\.json|JsonResponse|Response|to_json|as_json)"
-        negative_match: "(serializer|schema|dto|values_list|only|select|fields=)"
-        multiline: true
+        negative_match: '(Serializer|Schema|DTO|Transformer|Presenter|select\(|only\(|values\(|pluck\(|map\(|pick\()'
     defense_patterns:
       - "explicit_column_selection"
       - "response_serializer_schema"

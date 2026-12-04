@@ -370,6 +370,7 @@ function ProjectRecord({ id }: { id: string }) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" className="min-h-11"><Link href={path + "/operations"}>{t("Finding operations")}</Link></Button>
           <Button asChild variant="outline" className="min-h-11">
             <Link href={path + "/rule-lab"}>
               <BookOpen aria-hidden />
