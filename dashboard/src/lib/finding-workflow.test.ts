@@ -323,6 +323,9 @@ test("protected exceptions need another maintainer, expire without scans, and ov
   const identity = await db.findingIdentity.update({ where: {id:f.identity.id}, data: {
     owner: f.user.email!, dueAt: new Date("2099-04-01"), lastSeverity: "critical" } });
   await db.operationsPolicy.create({ data: { projectId: f.project.id, configuration: JSON.stringify({ approval: "high", escalateAfter: 3 }) } });
+  await assert.rejects(updateFindingWorkflow(db, f.principal, f.historical.id, parseFindingWorkflowPatch({
+    expectedVersion: findingWorkflow(f.historical, identity).version, status:"accepted_risk", reason:"Historical observation",
+  }), env), {status:409});
   const requested = await updateFindingWorkflow(db, f.principal, f.first.id, parseFindingWorkflowPatch({
     expectedVersion: findingWorkflow(f.first, identity).version, status: "accepted_risk", reason: "Reviewed for rollout", expiresAt: "2099-04-02",
   }), env);

@@ -367,7 +367,7 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
       !/^[A-Za-z0-9_-]{1,128}$/.test(reference.findingId))) throw new SarifValidationError("Fix verification needs a finding, PR number, repository, feature branch and full commit SHA.");
     const original = reference && projectId ? await tx.finding.findFirst({
       where: { id: reference.findingId, identityId: { not: "" }, scan: { projectId, repository, branch: project!.defaultBranch } },
-      select: { identityId: true },
+      select: { identityId: true, fingerprint: true, ruleId: true, repositoryId: true, modulePath: true, filePath: true },
     }) : null;
     const fixIdentity = original ? await tx.findingIdentity.findFirst({ where: { id: original.identityId, projectId: projectId! } }) : null;
     if (reference && !fixIdentity) throw new SarifValidationError("The referenced default-branch finding is unavailable in this repository.");
@@ -832,8 +832,8 @@ export async function importSarif(db: PrismaClient, report: unknown, context: Im
         return counts;
       }, {}),
     };
-    if (fixIdentity && reference) {
-      const result = verifyFix(fixIdentity, scanHealth, findings);
+    if (fixIdentity && original && reference) {
+      const result = verifyFix(original, scanHealth, findings);
       await tx.fixCheck.create({ data: { scanId: scan.id, identityId: fixIdentity.id, pullRequest: reference.pullRequest, ...result } });
       receipt.fixCheck = result;
     }

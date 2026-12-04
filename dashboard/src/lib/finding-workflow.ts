@@ -131,7 +131,8 @@ export async function updateFindingWorkflow(db: PrismaClient, principal: AccessP
     const evidence = identity && JSON.stringify([identity.fingerprint, identity.lastSeverity, identity.lastEvidenceState, identity.lastMessageDigest]);
     let decisionPatch = patch;
     if (patch.decision) {
-      if (!identity || !projectId) throw new FindingWorkflowError("No tracked exception request.", 409);
+      if (!identity || !projectId || !finding.isCurrent || finding.scanId !== identity.lastSeenScanId)
+        throw new FindingWorkflowError("Review the latest default-branch observation.", 409);
       await authorizeProject(tx, currentPrincipal, projectId, "maintainer");
       const pending = await tx.exceptionRequest.findUnique({ where: { identityId: identity.id } });
       if (!pending || pending.requester === actorId) throw new FindingWorkflowError("A different maintainer must review the pending request.", 409);
@@ -148,7 +149,7 @@ export async function updateFindingWorkflow(db: PrismaClient, principal: AccessP
       decisionPatch = { ...patch, status: pending.status as Status, reason: pending.reason, expiresAt: pending.expiresAt };
     } else if (projectId && patch.status && ["accepted_risk", "false_positive"].includes(patch.status) &&
       requiresApproval(await readOperationsPolicy(tx, projectId), identity?.lastSeverity || finding.severity)) {
-      if (!identity || identity.absentAt || Object.keys(patch.management).length) throw new FindingWorkflowError("Request a separate exception on a current default-branch finding.", 409);
+      if (!identity || !finding.isCurrent || finding.scanId !== identity.lastSeenScanId || identity.absentAt || Object.keys(patch.management).length) throw new FindingWorkflowError("Request a separate exception on a current default-branch finding.", 409);
       const updated = await tx.findingIdentity.update({ where: { id: identity.id }, data: { workflowRevision: { increment: 1 } } });
       const data = { requester: actorId, evidence: evidence!, revision: updated.workflowRevision, status: patch.status, reason: patch.reason || "", expiresAt: patch.expiresAt, createdAt: new Date() };
       await tx.exceptionRequest.upsert({ where: { identityId: identity.id }, create: { identityId: identity.id, ...data }, update: data });

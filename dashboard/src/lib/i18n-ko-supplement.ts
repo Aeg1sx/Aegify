@@ -42,6 +42,8 @@ export const koSupplement: Readonly<Record<string, string>> = {
   "Gateway configuration recorded without application source": "게이트웨이 설정을 읽었고 분석된 애플리케이션 소스는 0개입니다.",
   "Source analyzed": "소스 분석 완료",
   "No service coverage recorded for this scan.": "이 스캔에는 서비스별 분석 범위 기록이 없습니다.",
+  "Gateway configuration only": "게이트웨이 설정만 확인",
+  "Coverage needs review": "분석 범위 확인 필요",
   "Service coverage": "서비스별 분석 범위",
   "Last complete scan": "마지막 전체 분석",
   "Commit unavailable": "커밋 미기록",

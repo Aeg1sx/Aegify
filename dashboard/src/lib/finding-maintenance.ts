@@ -43,7 +43,7 @@ export async function maintainFindings(db: PrismaClient, now = new Date()) {
           await tx.$executeRaw`INSERT INTO DeadlineNotice (projectId, identityId, recipient, day, stage)
             VALUES ${Prisma.join(values)}
             ON CONFLICT(projectId,recipient,day,identityId) DO UPDATE SET stage=excluded.stage
-            WHERE DeadlineNotice.stage<>excluded.stage`;
+            WHERE DeadlineNotice.stage='overdue' AND excluded.stage='escalated'`;
           values.length = 0;
         };
         for (const row of rows.filter(item => item.projectId === projectId)) {
