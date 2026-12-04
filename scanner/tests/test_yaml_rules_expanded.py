@@ -138,3 +138,22 @@ def test_excessive_data_requires_query_and_response(tmp_path, source, expected):
         if rule.definition.id == "AEG-API-DATA-001"
     )
     assert bool(rule.evaluate([ast], nx.MultiDiGraph(), [])) is expected
+
+
+@pytest.mark.parametrize("suffix", ["js", "ts"])
+def test_function_constructor_uses_identifier_boundaries(tmp_path, suffix):
+    path = tmp_path / f"review.{suffix}"
+    path.write_text(
+        'const make = new Function("return " + input);\n'
+        "const direct = Function(`return ${input}`);\n"
+        'page.waitForFunction(path => path === location.pathname, {}, "/" + id);\n'
+        'const label = display$Function("prefix " + input);\n'
+    )
+    ast = ASTParser().parse_file(path)
+    assert ast is not None
+    rule = next(
+        item
+        for item in load_yaml_rules(RULES_DIR / "rce/javascript_rce.yml")
+        if item.definition.id == "AEG-RCE-JS-004"
+    )
+    assert {finding.line_start for finding in rule.evaluate([ast], nx.MultiDiGraph(), [])} == {1, 2}
