@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -151,6 +152,42 @@ class DiffResolver:
             except subprocess.TimeoutExpired, FileNotFoundError:
                 continue
         return None
+
+    def changed_at_commits(self, base_revision: str, head_revision: str) -> tuple[str, list[str]]:
+        """Return the common ancestor and all changed paths, including deleted names."""
+        full_sha = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+        if not all(full_sha.fullmatch(ref) for ref in (base_revision, head_revision)):
+            raise ValueError("Expected full commit identifiers")
+        ancestor = subprocess.run(
+            ["git", "merge-base", "--end-of-options", base_revision, head_revision],
+            cwd=self.repo_root,
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+        common = ancestor.stdout.decode("ascii").strip()
+        if not full_sha.fullmatch(common):
+            raise ValueError("Invalid common ancestor")
+        changed = subprocess.run(
+            [
+                "git",
+                "diff",
+                "--name-only",
+                "-z",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-renames",
+                "--end-of-options",
+                common,
+                head_revision,
+                "--",
+            ],
+            cwd=self.repo_root,
+            check=True,
+            capture_output=True,
+            timeout=60,
+        ).stdout
+        return common, [os.fsdecode(path) for path in changed.split(b"\0") if path]
 
     def _git_diff_files(self, base_ref: str) -> list[Path]:
         """Get changed files from git diff against base ref."""

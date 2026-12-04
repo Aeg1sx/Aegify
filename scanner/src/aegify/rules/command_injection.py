@@ -29,7 +29,7 @@ def _git_revision_sinks(file_asts: list[FileAST]) -> set[tuple[str, int, str, in
             (call, fact)
             for call in file.calls
             if (fact := call.python_process_input)
-            and fact.git_diff_revision_only
+            and (fact.git_diff_revision_only or fact.git_merge_base_revision_only)
             and fact.shell is False
         ]
         if not candidates or not modules.external(file, "subprocess"):
@@ -108,9 +108,9 @@ class CommandInjectionRule(SecurityRule):
                     code_snippet="",
                     disposition=FindingDisposition.ADVISORY if revision_only else None,
                     message=(
-                        f"Input from '{flow.source.variable}' reaches a revision operand of a "
-                        "shell-free, name-only Git diff with external diff and text conversion "
-                        "disabled. Review which revisions the caller may select."
+                        f"Input from '{flow.source.variable}' reaches a Git revision operand "
+                        "in a fixed, read-only Git command. The option boundary is explicit "
+                        "and the shell is disabled. Review which revisions the caller may select."
                     )
                     if revision_only
                     else (

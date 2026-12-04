@@ -481,6 +481,7 @@ class PythonProcessInput(BaseModel):
     shell: bool | None = None
     command_parts: list[PythonProcessPart] = Field(default_factory=list)
     git_diff_revision_only: bool = False
+    git_merge_base_revision_only: bool = False
 
 
 class PythonDeserialization(BaseModel):

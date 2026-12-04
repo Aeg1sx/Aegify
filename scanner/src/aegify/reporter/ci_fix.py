@@ -90,25 +90,16 @@ def verify_head(root: Path, change: Change) -> None:
 def scan_change(root: Path, change: Change) -> bytes:
     from aegify.config import AegifyConfig
     from aegify.reporter.sarif import SARIFReporter
+    from aegify.scanner.diff_resolver import DiffResolver
     from aegify.scanner.engine import ScanEngine
 
     verify_head(root, change)
-    base = _git(root, "merge-base", change.base, change.head).decode().strip()
-    paths = [
-        os.fsdecode(path)
-        for path in _git(
-            root,
-            "diff",
-            "--no-ext-diff",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            base,
-            change.head,
-            "--",
-        ).split(b"\0")
-        if path
-    ]
+    try:
+        base, paths = DiffResolver(root).changed_at_commits(change.base, change.head)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise DashboardUploadError(
+            "Cannot verify the change. Fetch the source and base history."
+        ) from error
     if len(paths) > 500 or any(len(p) > 1024 or any(ord(c) < 32 for c in p) for p in paths):
         raise DashboardUploadError("Change exceeds the automatic verification path limits.")
     result = ScanEngine(config=AegifyConfig.model_construct()).scan(root.resolve())
