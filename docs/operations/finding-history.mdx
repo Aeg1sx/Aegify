@@ -280,7 +280,7 @@ aegify upload results.sarif --repository "$REPOSITORY" --branch "$PR_BRANCH" \
   --commit "$PR_HEAD_SHA" --fix-for "$FINDING_ID" --pull-request "$PR_NUMBER"
 ```
 
-The project upload credential supplies the branch, repository and full commit SHA. The receipt and the finding show the result for that scan. A matching fingerprint confirms continued detection. Missing files, disabled or filtered rules, and ambiguous changes keep the result inconclusive. After merge, import a complete scan of the merged commit on the default branch to update the baseline.
+The trusted upload job supplies the branch, repository and full commit SHA. For a workspace containing multiple repositories, assign distinct repository IDs in the manifest. A single-repository report uses repository-relative source paths across CI checkout directories. The receipt and the finding show the result for that scan. A matching fingerprint confirms continued detection. Missing files, disabled or filtered rules, and ambiguous changes keep the result inconclusive. After merge, import a complete scan of the merged commit on the default branch to update the baseline.
 
 ## Manage exceptions and deadlines
 

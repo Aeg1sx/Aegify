@@ -43,7 +43,7 @@ export async function GET(
   })) : access.workspaceAdmin;
   const workflow = await readFindingWorkflow(prisma, finding, identity, finding.scan.projectId);
   const exception = identity ? await prisma.exceptionRequest.findUnique({ where: { identityId: identity.id } }) : null;
-  const fixChecks = identity ? await prisma.fixCheck.findMany({ where: { identityId: identity.id }, include: {
+  const fixChecks = identity ? await prisma.fixCheck.findMany({ where: { identityId: identity.id, scan: { projectId: finding.scan.projectId, repository: finding.scan.repository } }, include: {
     scan: { select: { commitSha: true, createdAt: true } } }, orderBy: [{ scan: { createdAt: "desc" } }, { scanId: "desc" }], take: 20 }) : [];
   const canReview = canTriage && finding.isCurrent && finding.scanId === identity?.lastSeenScanId && exception && exception.requester !== (access.userId || "development") && Boolean(await prisma.project.findFirst({
     where: { AND: [{ id: finding.scan.projectId! }, projectScope(access, "maintainer")] }, select: { id: true } }));

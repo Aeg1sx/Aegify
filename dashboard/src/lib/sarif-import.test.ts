@@ -90,7 +90,7 @@ const snippet = "before\nreview(value)\nafter";
 
 function scopedReport(options: { root?: string; repositoryId?: string; ruleId?: string; empty?: boolean; producer?: string; hint?: string } = {}) {
   const filePath = `${options.root || "/checkout/new"}/src/app.py`;
-  const repositoryId = options.repositoryId || "service-a";
+  const repositoryId = options.repositoryId ?? "service-a";
   const ruleId = options.ruleId || "DEMO";
   const base = report();
   const run = base.runs[0];
@@ -610,3 +610,20 @@ test("PR fix verification is confined to its project, repository, head and analy
   await importSarif(db,incoming(true),context);
   assert.ok((await db.findingIdentity.findUniqueOrThrow({where:{id:original.identityId}})).absentAt);
 }, false));
+
+test("standalone PR scans follow the logical path across CI checkouts", async () => identityDatabase(async db => {
+  const project = await db.project.create({data:{name:"Standalone repository"}});
+  const base = importContext(project.id);
+  const sample = (root: string, empty: boolean, repositoryId = "") => {
+    const report = scopedReport({root,empty,repositoryId});
+    Object.assign(report.runs[0].properties,{analysisScope:"repository",reportingScope:{version:1,executedRules:["DEMO"],withheld:[]}});
+    return report;
+  };
+  const baseline = await importSarif(db,sample("/ci/base",false),base);
+  const original = await db.finding.findFirstOrThrow({where:{scanId:baseline.scanId}});
+  assert.equal(original.repositoryId,"");
+  const context = {...base,branch:"fix/logical-path",commitSha:"b".repeat(40),fixReference:{findingId:original.id,pullRequest:2}};
+  assert.equal((await importSarif(db,sample("/ci/pr",false),context)).fixCheck?.verdict,"detected");
+  assert.equal((await importSarif(db,sample("/ci/pr",true),context)).fixCheck?.verdict,"not_detected");
+  assert.equal((await importSarif(db,sample("/ci/pr",true,"other"),context)).fixCheck?.verdict,"inconclusive");
+}));
