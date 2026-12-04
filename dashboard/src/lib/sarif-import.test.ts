@@ -599,6 +599,14 @@ test("PR fix verification is confined to its project, repository, head and analy
   const filtered = incoming(true);
   Object.assign(filtered.runs[0].properties,{evaluatedRules:[],reportingScope:{version:1,executedRules:["DEMO"],withheld:null}});
   assert.equal((await importSarif(db,filtered,target)).fixCheck?.verdict,"inconclusive");
+  for (const [withheldPath,expected] of [["/checkout/new/src/app.py","inconclusive"],["/checkout/new/other.py","not_detected"]]) {
+    const partialOutput = incoming(true);
+    const props = partialOutput.runs[0].properties;
+    props.analyzedFiles.push("/checkout/new/other.py");
+    props.analyzedSources.push({repositoryId:"service-a",modulePath:"other.py",filePath:"/checkout/new/other.py"});
+    Object.assign(props,{evaluatedRules:[],reportingScope:{version:1,executedRules:["DEMO"],withheld:[{ruleId:"DEMO",filePath:withheldPath}]}});
+    assert.equal((await importSarif(db,partialOutput,target)).fixCheck?.verdict,expected);
+  }
   const otherProject = await db.project.create({data:{name:"Unrelated"}});
   await assert.rejects(importSarif(db,incoming(true),{...target,projectId:otherProject.id}));
   await assert.rejects(importSarif(db,incoming(true),{...target,repository:"other/service"}));

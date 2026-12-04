@@ -19,7 +19,9 @@ export function verifyFix(site: Site, health: ScanHealth, rows: Site[]): FixVerd
   if (!path || !health.analyzedFiles.includes(path)) return hold("Original source scope unavailable");
   const reporting = health.reportingScope;
   if (!reporting || !reporting.executedRules.includes(site.ruleId)) return hold("Rule execution unconfirmed");
-  const withheld = reporting.withheldByFile;
-  if (withheld ? withheld.get(path)?.has(site.ruleId) : !health.evaluatedRules.includes(site.ruleId)) return hold("Rule output unavailable");
+  // evaluatedRules covers whole-rule output. The validated sparse ledger records only withheld file/rule pairs.
+  const ledger = reporting.withheldByFile;
+  const outputCovered = health.evaluatedRules.includes(site.ruleId) || (ledger !== null && !ledger.get(path)?.has(site.ruleId));
+  if (!outputCovered) return hold("Rule output unavailable");
   return { verdict: "not_detected", reason: "Rule and original source covered" };
 }
