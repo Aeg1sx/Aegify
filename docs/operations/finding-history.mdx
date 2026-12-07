@@ -1,13 +1,34 @@
 ---
 title: "Finding identity and history"
-description: "Keep CI and worker triage attached to repository-qualified evidence across checkouts."
+description: "Review project risk, inspect source evidence and follow a finding across scans."
 ---
+
+## Read the security overview
+
+Open **Overview**. **All projects** includes every project you can access. Choose one project to narrow the four totals. Select a number to open its filtered findings list.
+
+| Total | What it counts |
+| --- | --- |
+| Open critical findings | Unresolved findings with critical severity |
+| Unresolved | Current findings with status open, triaged, confirmed or in progress |
+| Reopened | Unresolved findings marked as regressed against the baseline |
+| Past due | Unresolved findings whose due date has passed |
+
+The **Service map** shows the most recent scan in scope with resolved gateway routes. The scan name and date appear below the map. A newer run can appear under **Latest scan** at the top. Each line connects a gateway configuration file to the single upstream repository identified for a declared route. **Open full map** opens that scan's configuration details, including routes with uncertain ownership.
+
+![Demo security overview showing 188 unresolved findings across all accessible projects and 30 open critical or high findings in the orders repository for the mapped scan](../assets/aegify-dashboard.png)
+
+[Mobile overview](../assets/aegify-dashboard-mobile.png) · [Dark appearance](../assets/aegify-dashboard-dark.png)
 
 ## Open the next finding
 
-**Overview** opens the first unresolved critical or high finding in the queue. Use **Context** on any row to see its repository, branch, evidence state and owner. Select the filename to jump to that finding’s recorded evidence, or select the title to open the full record. **View queue** opens the full priority list. In **Workspace totals**, each count opens the corresponding list.
+Select an upstream repository in the map. Its count includes open critical and high findings for that repository in the mapped scan. **Selected repository** previews up to three. On a phone, **View selected issues** jumps to the list below the map. Select a finding to open its source line in the evidence drawer, along with any recorded flow steps and remediation. **View all high-risk findings** opens the complete filtered list.
 
-Scan activity shows each repository and its scan status. A dash means the run has no recorded result yet. Completed and partial scans show their recorded counts, including zero. [Desktop overview](/assets/aegify-dashboard.png) · [Mobile overview](/assets/aegify-dashboard-mobile.png) · [Dark appearance](/assets/aegify-dashboard-dark.png)
+![Evidence drawer for the orders repository showing the recorded source at order_views.py line 35](../assets/aegify-dashboard-evidence.png)
+
+The **High-risk review queue** covers the selected projects and is also available when the overview has no map. **Context** shows the repository, branch, evidence state and owner. Select the filename to jump to the recorded evidence or the title to open the full finding. **View queue** opens the entire priority list.
+
+**Recent scans** shows each repository and its scan status. A dash means the run has no recorded result yet. Completed and partial scans show their recorded counts, including zero.
 
 ## Review a finding
 

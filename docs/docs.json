@@ -4,9 +4,9 @@
   "name": "Aegify",
   "description": "Repository-aware white-box application security analysis with explicit evidence and CI-gating boundaries.",
   "colors": {
-    "primary": "#14615A",
-    "light": "#86D9C3",
-    "dark": "#247D6F"
+    "primary": "#20439C",
+    "light": "#A1BDFF",
+    "dark": "#456BD0"
   },
   "appearance": {
     "default": "system"

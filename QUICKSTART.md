@@ -1,8 +1,8 @@
 # Aegify - Quick Start Guide
 
-The maintained Mintlify quickstart is available at
-[docs/quickstart.mdx](docs/quickstart.mdx). This repository page retains the
-extended DefectDojo workflow.
+Follow the [quickstart](docs/quickstart.mdx) to run a scan and
+[review the results in the Aegify dashboard](docs/quickstart.mdx#review-the-scan-in-the-dashboard).
+This page also covers the extended DefectDojo workflow.
 
 ## 1. Install Scanner
 

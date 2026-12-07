@@ -3,6 +3,12 @@
 The dashboard is the authenticated review surface for Aegify findings, evidence
 graphs, rule management, scan history, AI suggestions, and auditable triage.
 
+Start on **Overview** to see current risk across the projects you can access.
+Choose a project to narrow the totals, or select an upstream repository in the
+service map to inspect open critical and high findings from the mapped scan.
+The [dashboard walkthrough](../docs/operations/finding-history.mdx#read-the-security-overview)
+follows a finding from its repository to the reported source line.
+
 Each project also has a **Rule lab** for testing one YAML rule against positive,
 negative and multi-file source examples using the real scanner worker. Maintainers
 can edit, queue, cancel, rerun and export inputs for `aegify test-rule` in CI;
