@@ -21,9 +21,14 @@ need source-grounded triage and remediation suggestions.
 > still have acceptance gaps. The [release notes](docs/releases/v0.3.0-beta.1.md)
 > define the scope; the Releases page is authoritative for publication status.
 
-![Aegify dashboard overview using demo scan data](docs/assets/aegify-dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/aegify-dashboard-dark.png">
+  <img src="docs/assets/aegify-dashboard.png" alt="Security overview with project totals, gateway connections and three findings for the selected orders repository">
+</picture>
 
-*Expand a priority finding to see its source and owner. Select the file to open the recorded evidence. The example uses synthetic scan data.* [Mobile overview](docs/assets/aegify-dashboard-mobile.png) · [Dark appearance](docs/assets/aegify-dashboard-dark.png)
+In this development dashboard with synthetic scan data, **188 unresolved findings** span all accessible projects. Of the findings in the mapped scan, **30** are open critical or high findings in `orders`. Select a finding to inspect the reported source line.
+
+[Dashboard walkthrough](docs/operations/finding-history.mdx#read-the-security-overview) · [Mobile overview](docs/assets/aegify-dashboard-mobile.png) · [Dark appearance](docs/assets/aegify-dashboard-dark.png)
 
 | Review screen | Desktop | Mobile |
 |---|---|---|
