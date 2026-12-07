@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import type { NodeObject } from "react-force-graph-2d";
 import Link from "next/link";
 import { SeverityBadge } from "@/components/severity-badge";
+import { graphNodeColors, graphSeverityColors } from "@/components/graph-colors";
 import { graphSymbolName } from "@/lib/graph-path";
 import { StructureExplorer } from "@/components/structure-explorer";
 import {
@@ -51,20 +52,6 @@ interface ForceLink {
   target: string;
   callSiteLine: number;
 }
-
-const NODE_COLORS: Record<string, string> = {
-  entry_point: "#458969",
-  sink: "#b66645",
-  module: "#6582a0",
-  function: "#72817e",
-};
-
-const SEVERITY_COLORS: Record<string, string> = {
-  critical: "#b94259",
-  high: "#bc6235",
-  medium: "#a47f22",
-  low: "#4a7fa2",
-};
 
 function getNodeRadius(node: GraphNode, baseScale: number = 1): number {
   const base = baseScale;
@@ -263,17 +250,17 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
 
       ctx.save();
       outline(0);
-      ctx.fillStyle = NODE_COLORS[node.nodeType] ?? NODE_COLORS.function;
+      ctx.fillStyle = graphNodeColors[node.nodeType] ?? graphNodeColors.function;
       ctx.fill();
       if (node.hasFinding) {
         outline(2.5);
-        ctx.strokeStyle = SEVERITY_COLORS[node.findingSeverity ?? ""] ?? (dark ? "#c7d7ce" : "#485c52");
+        ctx.strokeStyle = graphSeverityColors[node.findingSeverity ?? ""] ?? (dark ? "#c9d4e4" : "#49596e");
         ctx.lineWidth = 1.7 / scale;
         ctx.stroke();
       }
       if (node.id === selectedNode?.id) {
         outline(node.hasFinding ? 6 : 3.5);
-        ctx.strokeStyle = dark ? "#ffffff" : "#172c25";
+        ctx.strokeStyle = dark ? "#ffffff" : "#1c273a";
         ctx.lineWidth = 1.5 / scale;
         ctx.setLineDash([3 / scale, 2 / scale]);
         ctx.stroke();
@@ -284,7 +271,7 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
         ctx.font = (screenSize / scale) + 'px ui-monospace, monospace';
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = dark ? "#e1e9e4" : "#253b31";
+        ctx.fillStyle = dark ? "#e2e8f1" : "#283448";
         ctx.fillText(getShortName(node.qualifiedName), x, y + radius + 7 / scale);
       }
       ctx.restore();
@@ -377,16 +364,16 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
                   onNodeClick={handleNodeClick}
                   linkColor={() =>
                     document.documentElement.classList.contains("dark")
-                      ? "rgba(172, 191, 183, 0.54)"
-                      : "rgba(68, 91, 81, 0.49)"
+                      ? "rgba(174, 186, 205, 0.54)"
+                      : "rgba(72, 89, 115, 0.49)"
                   }
                   linkWidth={1}
                   linkDirectionalArrowLength={3}
                   linkDirectionalArrowRelPos={1}
                   linkDirectionalArrowColor={() =>
                     document.documentElement.classList.contains("dark")
-                      ? "rgba(172, 191, 183, 0.75)"
-                      : "rgba(68, 91, 81, 0.77)"
+                      ? "rgba(174, 186, 205, 0.75)"
+                      : "rgba(72, 89, 115, 0.77)"
                   }
                   backgroundColor="transparent"
                   d3AlphaDecay={physicsConfig.d3AlphaDecay}
@@ -404,7 +391,7 @@ function GraphWorkspace({ scanId }: { scanId: string }) {
               </div>
               <p className="mt-2 text-xs text-muted-foreground" role="status">{t("{shown} of {total} symbols · {calls} of {allCalls} calls", {shown: graphData.nodes.length.toLocaleString(locale), total: totalNodes.toLocaleString(locale), calls: graphData.links.length.toLocaleString(locale), allCalls: totalEdges.toLocaleString(locale)})}</p>
               <ul aria-label={t("Network legend")} className="graph-legend">
-                {Object.entries(NODE_COLORS).map(([type, color]) => <li key={type}><i aria-hidden style={{ backgroundColor: color, borderRadius: type === "module" ? "1px" : "50%" }} />{t(type.replace("_", " "))}</li>)}
+                {Object.entries(graphNodeColors).map(([type, color]) => <li key={type}><i aria-hidden style={{ backgroundColor: color, borderRadius: type === "module" ? "1px" : "50%" }} />{t(type.replace("_", " "))}</li>)}
                 <li><i aria-hidden className="rounded-full border-2 border-current" />{t("Finding in file")}</li>
                 <li><i aria-hidden className="rounded-full border border-dashed border-current" />{t("Selected")}</li>
               </ul>

@@ -19,12 +19,10 @@
 .scroll th:last-child, .scroll td.line { width: auto; text-align: start; }
 .scroll td.line { color: var(--foreground); user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .scroll td.marker { padding-inline: .35rem; border-inline-start: 1px solid var(--border); }
-.scroll tr[data-change=add] { background: color-mix(in srgb, #269460 13%, var(--card)); }
-.scroll tr[data-change=remove] { background: color-mix(in srgb, #d14d59 11%, var(--card)); }
-.scroll tr[data-change=add] .marker { color: #126a3c; font-weight: 700; }
-.scroll tr[data-change=remove] .marker { color: #a52e40; font-weight: 700; }
-:global(.dark) .scroll tr[data-change=add] .marker { color: #93dfaa; }
-:global(.dark) .scroll tr[data-change=remove] .marker { color: #ffacaf; }
+.scroll tr[data-change=add] { background: var(--accent); }
+.scroll tr[data-change=remove] { background: var(--severity-critical-bg); }
+.scroll tr[data-change=add] .marker { color: var(--accent-foreground); font-weight: 700; }
+.scroll tr[data-change=remove] .marker { color: var(--severity-critical); font-weight: 700; }
 .message { font-size: .84rem; color: var(--muted-foreground); padding-block: .45rem; }
 @container (max-width: 29rem) {
   .switcher button { min-height: 2.75rem; }

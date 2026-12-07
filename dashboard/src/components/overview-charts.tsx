@@ -123,12 +123,18 @@ export function RiskDistribution({ severities, projectId }: { severities: Record
   }));
   const total = rows.reduce((sum, row) => sum + row.count, 0);
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+  let previous = 0;
+  const visible = rows.filter(row => row.count > 0);
+  const arcs = visible.map(row => {
+    const start = previous;
+    previous += row.count / total * 100;
+    return row.color + " " + start + "% " + previous + "%";
+  });
 
   return <section className={styles.risk} aria-labelledby="risk-title">
     <h2 id="risk-title">{t("Finding severity")}</h2>
-    <p className={styles.riskTotal}><strong>{total.toLocaleString(locale)}</strong><span>{t("Current findings")}</span></p>
-    <div className={styles.stack} aria-hidden="true">
-      {rows.filter(row => row.count > 0).map(row => <i key={row.level} style={{ flexGrow: row.count, backgroundColor: row.color }} />)}
+    <div className={styles.riskTotal} style={{ background: arcs.length > 1 ? "conic-gradient(" + arcs.join(",") + ")" : visible[0]?.color }}>
+      <p><strong>{total.toLocaleString(locale)}</strong><span>{t("Current findings")}</span></p>
     </div>
     <ul className={styles.severities}>
       {rows.map(({ level, count, color }) => <li key={level}>

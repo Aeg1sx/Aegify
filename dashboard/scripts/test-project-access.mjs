@@ -211,6 +211,8 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     const privateStats = await call("/api/stats?projectId=" + b.id);
     assert.equal(privateStats.totalScans, 0);
     assert.equal(privateStats.totalFindings, 0);
+    assert.equal(privateStats.criticalUnresolved, 0);
+    assert.equal(privateStats.serviceMap, null);
     assert.ok(!privateStats.projects.some(project => project.id === b.id));
     assert.equal(privateStats.dailyScans.length, 7);
     assert.ok(privateStats.dailyScans.every(day => day.count === 0));
@@ -273,6 +275,30 @@ export async function runAccessIntegration({ verifyBrowser } = {}) {
     assert.equal((await db.scan.findUniqueOrThrow({ where: { id: uploaded.scanId } })).projectId, a.id);
     assert.equal((await db.scan.findUniqueOrThrow({ where: { id: uploaded.scanId } })).status, "partial");
     assert.equal((await db.rule.findUniqueOrThrow({ where: { id: "SHARED" } })).yamlContent, "original-rule");
+    const mapControls = [
+      [uploaded.scanId, "critical", "triaged", true],
+      [uploaded.scanId, "high", "open", true],
+      [uploaded.scanId, "medium", "open", true],
+      [uploaded.scanId, "critical", "fixed", true],
+      [uploaded.scanId, "critical", "open", false],
+      [sa.id, "high", "open", true],
+      [sb.id, "critical", "open", true],
+    ].map(([scanId, severity, status, isCurrent], index) => ({ ...finding, id: "overview-map-control-" + index,
+      repositoryId: "catalog-service", filePath: "catalog.ts", scanId, severity, status, isCurrent }));
+    const statsPath = "/api/stats?projectId=" + a.id;
+    const beforeMapControls = await call(statsPath);
+    await db.finding.createMany({ data: mapControls });
+    try {
+      const stats = await call(statsPath);
+      assert.equal(stats.criticalUnresolved, beforeMapControls.criticalUnresolved + 1);
+      assert.equal(stats.criticalUnresolved, (await call("/api/findings?queue=active&severity=critical&projectId=" + a.id)).total);
+      assert.equal(stats.serviceMap.scanId, uploaded.scanId);
+      assert.deepEqual(stats.serviceMap.gateways, [{ repository: "edge", file: "deploy/kong.yml", services: ["catalog-service"] }]);
+      assert.deepEqual(stats.serviceMap.services, [{ id: "catalog-service", routes: 1, highRisk: 2 }]);
+      assert.equal(stats.serviceMap.unassigned, 27);
+      assert.equal((await call(`/api/findings?queue=priority&scanId=${uploaded.scanId}&repositoryId=catalog-service`)).total, 2);
+      assert.equal((await call(statsPath, { user: "outside" })).serviceMap, null);
+    } finally { await db.finding.deleteMany({ where: { id: { in: mapControls.map(row => row.id) } } }); }
     // Three snapshots and the same module path must remain distinguishable by repository, scan and membership.
     const ownerRows = [
       [uploaded.scanId, "orders-east", false], [uploaded.scanId, "orders-east-v2", true],

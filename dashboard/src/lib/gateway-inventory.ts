@@ -78,6 +78,28 @@ export interface GatewayReview extends GatewaySummary {
   files: GatewayFileReview[];
 }
 
+export function gatewayConnections(files: GatewayFileReview[]) {
+  type Declaration = { file: GatewayFileReview; route: GatewayRouteReview };
+  const byOwner = new Map<string, Declaration[]>();
+  const connections = new Map<GatewayFileReview, Set<string>>();
+  const unknown: Declaration[] = [];
+  for (const file of files) {
+    const targets = new Set<string>();
+    connections.set(file, targets);
+    for (const route of file.routes) {
+      if (route.status !== "resolved" || route.owners.length !== 1) {
+        unknown.push({ file, route });
+        continue;
+      }
+      const owner = route.owners[0];
+      targets.add(owner);
+      if (!byOwner.has(owner)) byOwner.set(owner, []);
+      byOwner.get(owner)!.push({ file, route });
+    }
+  }
+  return { byOwner, connections, unknown };
+}
+
 export class GatewayInventoryError extends Error {
   constructor() { super("Invalid or unsupported gateway inventory."); }
 }

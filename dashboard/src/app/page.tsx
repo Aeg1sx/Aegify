@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CheckCheck, ChevronDown, CircleAlert, FileUp, GitBranch, Inbox, Waypoints } from "lucide-react";
+import { AlarmClock, ArrowRight, ArrowUpRight, CheckCheck, ChevronDown, CircleAlert, FileUp, GitBranch, Inbox, Layers3, RotateCcw, ShieldAlert, Waypoints } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
 import { RiskDistribution, ScanHistoryPlot, scanHasResults, type ChartScan } from "@/components/overview-charts";
 import { ProjectPicker } from "@/components/project-picker";
+import { OverviewServiceMap } from "@/components/overview-service-map";
+import type { OverviewMap } from "@/lib/overview-map";
 import { SeverityBadge } from "@/components/severity-badge";
 import { EVIDENCE_LABELS } from "@/lib/code-evidence";
 import { ACTIVE_STATUSES } from "@/lib/finding-view";
@@ -16,6 +18,9 @@ interface Stats {
   projects: Array<{ id: string; name: string }>;
   dailyScans: Array<{ day: string; count: number }>;
   totalScans: number;
+  totalFindings: number;
+  criticalUnresolved: number;
+  serviceMap: OverviewMap | null;
   severities: Record<string, number>;
   statuses: Record<string, number>;
   evidence: Record<string, number>;
@@ -24,7 +29,7 @@ interface Stats {
   priorityQueue: Array<{
     id: string; ruleId: string; ruleName: string; severity: string;
     scan: { repository: string; branch: string };
-    filePath: string; lineStart: number; evidenceState: string; owner: string;
+    filePath: string; modulePath: string; repositoryId: string; lineStart: number; evidenceState: string; owner: string;
   }>;
   recentScans: Array<ChartScan & { branch: string; gatewayInventory?: { resolved: number; ambiguous: number; unresolved: number } | null }>;
   topRules: Array<{ ruleId: string; ruleName: string; severity: string; count: number }>;
@@ -52,6 +57,29 @@ function ImportLink() {
   return <Link href="/upload" className={styles.importLink}><FileUp size={16} aria-hidden />{t("Import scan")}</Link>;
 }
 
+function ReviewMetrics({ stats, projectId }: { stats: Stats; projectId: string }) {
+  const { t, locale } = useI18n();
+  const active = ACTIVE_STATUSES.reduce((sum, status) => sum + (stats.statuses[status] || 0), 0);
+  const fraction = active ? stats.criticalUnresolved / active : 0;
+  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(fraction);
+  const project = projectId ? "&projectId=" + encodeURIComponent(projectId) : "";
+  const metrics = [
+    { label: "Open critical findings", count: stats.criticalUnresolved, query: "queue=active&severity=critical", icon: ShieldAlert, detail: t("{percent} of unresolved", { percent }) },
+    { label: "Unresolved", count: active, query: "queue=active", icon: Layers3, detail: t("{count} current findings", { count: stats.totalFindings.toLocaleString(locale) }) },
+    { label: "Reopened", count: stats.regressions, query: "queue=regressed", icon: RotateCcw },
+    { label: "Past due", count: stats.overdue, query: "queue=overdue", icon: AlarmClock },
+  ];
+  return <dl className={styles.metrics + " overview-totals"} aria-label={t("Workspace totals")}>
+    {metrics.map(({ label, count, query, icon: Icon, detail }, index) => <div key={label} className={styles.metric} data-critical={index === 0 && count > 0 || undefined}>
+      <dt><Icon size={16} aria-hidden />{t(label)}</dt>
+      <dd><Link href={"/findings?" + query + project} aria-label={t(label) + ", " + count.toLocaleString(locale)}>{count.toLocaleString(locale)}</Link>
+        {detail && <small>{detail}</small>}
+        {index === 0 ? <span aria-hidden className={styles.ring} style={{ "--share": (fraction * 100) + "%" } as CSSProperties}><ShieldAlert size={21} /></span>
+          : <ArrowUpRight aria-hidden className={styles.metricArrow} size={14} />}</dd>
+    </div>)}
+  </dl>;
+}
+
 function ScanActivityRow({ scan }: { scan: Stats["recentScans"][number] }) {
   const { locale, t } = useI18n();
   const hasResults = scanHasResults(scan);
@@ -77,10 +105,12 @@ function PriorityQueue({ findings }: { findings: Stats["priorityQueue"] }) {
   return <ul className={styles.queue} aria-label={t("Priority findings")}>{findings.map(finding => {
     const expanded = finding.id === expandedId;
     const panelId = "priority-context-" + finding.id;
-    const file = finding.filePath || t("Location unavailable");
-    const line = finding.filePath && finding.lineStart > 0 ? finding.lineStart : null;
+    const path = finding.modulePath || finding.filePath;
+    const file = path || t("Location unavailable");
+    const repository = finding.repositoryId || finding.scan.repository;
+    const line = path && finding.lineStart > 0 ? finding.lineStart : null;
     const location = line ? file + ":" + line : file;
-    const recordLabel = [finding.ruleName, finding.scan.repository, location].filter(Boolean).join(", ");
+    const recordLabel = [finding.ruleName, repository, location].filter(Boolean).join(", ");
     return <li key={finding.id}>
       <article className={styles.record} data-expanded={expanded}>
         <div className={styles.recordHeader + " priority-record-heading"}>
@@ -91,12 +121,12 @@ function PriorityQueue({ findings }: { findings: Stats["priorityQueue"] }) {
             {t("Context")}<ChevronDown size={13} aria-hidden />
           </button>
         </div>
-        {!expanded && <p className={styles.locationSummary}>{finding.scan.repository && <span>{finding.scan.repository}</span>}<code>{location}</code></p>}
+        {!expanded && <p className={styles.locationSummary}>{repository && <span>{repository}</span>}<code title={finding.filePath}>{location}</code></p>}
         <div id={panelId} hidden={!expanded} className={styles.context}>
           <Link href={"/findings/" + finding.id + "#finding-evidence"} className={styles.source + " priority-location"}
             aria-label={t("Inspect evidence for {record}", { record: recordLabel })}>
-            <p className={styles.sourcePath + " priority-path"}><code>{file}</code>{line && <span aria-label={t("Line {line}", { line })}>L{line}</span>}</p>
-            <div className={styles.sourceMeta}><span>{finding.scan.repository || t("Source location")}</span>
+            <p className={styles.sourcePath + " priority-path"}><code title={finding.filePath}>{file}</code>{line && <span aria-label={t("Line {line}", { line })}>L{line}</span>}</p>
+            <div className={styles.sourceMeta}><span>{repository || t("Source location")}</span>
               {finding.scan.branch && <span><GitBranch size={11} aria-hidden />{finding.scan.branch}</span>}
             </div>
             <ArrowUpRight size={15} className={styles.sourceArrow} aria-hidden />
@@ -145,7 +175,7 @@ export default function DashboardPage() {
     <div className={styles.actions}>
       {snapshot && (snapshot.data.projects.length > 0 || projectId) && <ProjectPicker projects={snapshot.data.projects} value={projectId}
         onChange={value => { setError(false); setProjectId(value); }} />}
-      {mapped && <Link className={styles.mapLink} href={"/service-map?scanId=" + encodeURIComponent(mapped.id)}><Waypoints size={15} aria-hidden />{t("Service map")}</Link>}
+      {mapped && !stats?.serviceMap && <Link className={styles.mapLink} href={"/service-map?scanId=" + encodeURIComponent(mapped.id)}><Waypoints size={15} aria-hidden />{t("Service map")}</Link>}
       {!!stats?.totalScans && <ImportLink />}
     </div>
   </header>;
@@ -163,28 +193,17 @@ export default function DashboardPage() {
   const findingsLink = (href: string) => projectId ? href + "&projectId=" + encodeURIComponent(projectId) : href;
   const scansLink = projectId ? "/projects/" + encodeURIComponent(projectId) : "/scans";
   const incomplete = stats.recentScans.filter(scan => ["partial", "failed"].includes(scan.status));
-  const unresolved = ACTIVE_STATUSES.reduce((sum, status) => sum + (stats.statuses[status] || 0), 0);
-  const metrics = [
-    { label: "Unresolved", count: unresolved, href: findingsLink("/findings?queue=active") },
-    { label: "Reopened", count: stats.regressions, href: findingsLink("/findings?queue=regressed") },
-    { label: "Past due", count: stats.overdue, href: findingsLink("/findings?queue=overdue") },
-  ];
-
   return <div className={styles.surface}>
     {heading}
-    <div className={styles.activity}><ScanHistoryPlot scans={stats.recentScans} daily={stats.dailyScans} /></div>
-    <div className={styles.risk}><RiskDistribution severities={stats.severities} projectId={projectId} /></div>
+    <ReviewMetrics stats={stats} projectId={projectId} />
+    {stats.serviceMap && <div className={styles.map}><OverviewServiceMap key={stats.serviceMap.scanId} map={stats.serviceMap} /></div>}
     <div className={styles.review}>
       <Section title={t("High-risk review queue")} action={<ViewLink href={findingsLink("/findings?queue=priority")}>{t("View queue")}</ViewLink>}>
-        <div className={styles.queueMetrics}><span>{t("All severities")}</span>
-          <dl className={styles.totals + " overview-totals"} aria-label={t("All severities")}>
-          {metrics.map(({ label, count, href }) => <div key={label}><dt>{t(label)}</dt>
-            <dd><Link aria-label={t(label) + ", " + count.toLocaleString(locale)} href={href}>{count.toLocaleString(locale)}</Link></dd></div>)}
-          </dl>
-        </div>
         <PriorityQueue findings={stats.priorityQueue.slice(0, 4)} />
       </Section>
     </div>
+    <div className={styles.risk}><RiskDistribution severities={stats.severities} projectId={projectId} /></div>
+    <div className={styles.activity}><ScanHistoryPlot scans={stats.recentScans} daily={stats.dailyScans} /></div>
     <div className={styles.scans}>
       <Section title={t("Recent scans")} action={<Link className={styles.historyCount} href={scansLink}>
         <span>{stats.totalScans.toLocaleString(locale)}</span> {t("Recorded scans")}<ArrowRight size={13} aria-hidden /></Link>}>

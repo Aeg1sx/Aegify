@@ -105,7 +105,7 @@ export function AuthPanel({ mode }: { mode: Mode }) {
         {config?.development && <p className="border-l-2 border-input pl-3 text-sm leading-relaxed text-muted-foreground">{t("Local preview. Configure authentication to enable sign-in.")}</p>}
         {config && !config.development && !config.policyConfigured && <p role="alert" className="text-xs text-destructive">{t("Workspace access policy is not configured. Contact the workspace owner.")}</p>}
         {error && <p role="alert" className="rounded-md border border-destructive/20 p-3 text-sm leading-6 text-destructive">{t(error)}</p>}
-        {message && <div role="status" className="space-y-3 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-6"><Check className="h-5 w-5 text-emerald-600" /><p>{t(message)}</p>{completion && <Link href="/auth/signin" className="block text-primary">{t("Continue to sign in →")}</Link>}</div>}
+        {message && <div role="status" className="space-y-3 rounded-md border border-border bg-muted p-4 text-sm leading-6"><Check className="h-5 w-5 text-primary" /><p>{t(message)}</p>{completion && <Link href="/auth/signin" className="block text-primary">{t("Continue to sign in →")}</Link>}</div>}
         {available && (!completion || !message) && <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={busy || !available || (completion && !token)} className="min-w-0 space-y-4">
             {mode === "signin" && <div><label htmlFor="identifier" className="auth-label">{t("Username or email")}</label><input id="identifier" name="identifier" autoComplete="username" required maxLength={254} className="auth-input" /></div>}

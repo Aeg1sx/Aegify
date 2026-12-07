@@ -6,13 +6,12 @@ import Link from "next/link";
 import { GatewayRouteCoordinates } from "@/components/gateway-route-coordinates";
 import { useId, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileCode2, FolderGit2, Network, Route } from "lucide-react";
-import type { GatewayFileReview, GatewayReview, GatewayRouteReview } from "@/lib/gateway-inventory";
+import { gatewayConnections, type GatewayFileReview, type GatewayReview } from "@/lib/gateway-inventory";
 import { scanFindingsHref } from "@/lib/finding-view";
 import styles from "@/app/service-map/topology.module.css";
 
 interface Coverage { repositoryId: string; analyzedFiles: number; discoveryErrors: number }
 interface Props { scanId: string; inventory: GatewayReview | null; coverage: Coverage[]; counts: Record<string, number> }
-interface Declaration { file: GatewayFileReview; route: GatewayRouteReview }
 const pageSize = 5;
 const evidenceSize = 5;
 const basename = (path: string) => path.split("/").at(-1) || path;
@@ -46,20 +45,7 @@ export function ServiceTopology({ scanId, inventory, coverage, counts }: Props) 
   const model = useMemo(() => {
     const all = inventory?.files ?? [];
     const active = config === "all" ? all : all.slice(Number(config), Number(config) + 1);
-    const byOwner = new Map<string, Declaration[]>();
-    const connections = new Map<GatewayFileReview, Set<string>>();
-    const unknown: Declaration[] = [];
-    for (const file of active) {
-      const targets = new Set<string>();
-      connections.set(file, targets);
-      for (const route of file.routes) {
-        if (route.status !== "resolved" || route.owners.length !== 1) { unknown.push({file, route}); continue; }
-        const owner = route.owners[0];
-        targets.add(owner);
-        if (!byOwner.has(owner)) byOwner.set(owner, []);
-        byOwner.get(owner)!.push({file, route});
-      }
-    }
+    const { byOwner, connections, unknown } = gatewayConnections(active);
     const owners = [...byOwner.keys()].sort((a,b) => (byOwner.get(b)!.length - byOwner.get(a)!.length) || a.localeCompare(b));
     return { all, active, byOwner, owners, unknown, connections };
   }, [inventory, config]);

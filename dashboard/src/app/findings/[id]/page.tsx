@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SeverityBadge } from "@/components/severity-badge";
+import { graphNodeColors, graphSeverityColors } from "@/components/graph-colors";
 import { findingStatusOptions, StatusBadge } from "@/components/status-badge";
 import {
   ArrowLeft,
@@ -137,20 +138,6 @@ interface EvidenceProvenance {
   fidelity?: string;
   rule_digest?: string;
 }
-
-const NODE_COLORS: Record<string, string> = {
-  entry_point: "#22c55e",
-  sink: "#ef4444",
-  module: "#6366f1",
-  function: "#64748b",
-};
-
-const SEVERITY_COLORS: Record<string, string> = {
-  critical: "#dc2626",
-  high: "#ea580c",
-  medium: "#ca8a04",
-  low: "#2563eb",
-};
 
 function normalizeAIReview(value: Record<string, unknown>): AIReviewView {
   const proof = value.proof && typeof value.proof === "object"
@@ -582,11 +569,11 @@ function FindingDetailRecord({ id }: { id: string }) {
       else r = 5;
 
       // Node color
-      let color = NODE_COLORS[node.nodeType] || NODE_COLORS.function;
+      let color = graphNodeColors[node.nodeType] || graphNodeColors.function;
       if (node.isFindingNode) {
-        color = SEVERITY_COLORS[finding?.severity || ""] || "#ef4444";
+        color = graphSeverityColors[finding?.severity || ""] || graphSeverityColors.critical;
       } else if (node.hasFinding && node.findingSeverity) {
-        color = SEVERITY_COLORS[node.findingSeverity] || color;
+        color = graphSeverityColors[node.findingSeverity] || color;
       }
 
       // Dim distant nodes when not zoomed in
@@ -980,23 +967,23 @@ function FindingDetailRecord({ id }: { id: string }) {
                   )}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs text-muted-foreground border-t border-border">
                     <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: graphSeverityColors[finding.severity] || graphSeverityColors.critical }} />
                       {t("Finding")}
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: graphNodeColors.entry_point }} />
                       {t("Entry Point")}
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-red-400 inline-block" />
+                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: graphNodeColors.sink }} />
                       {t("Sink")}
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block" />
+                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: graphNodeColors.module }} />
                       {t("Module")}
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-slate-500 inline-block" />
+                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: graphNodeColors.function }} />
                       {t("Function")}
                     </span>
                     <span className="ml-auto">

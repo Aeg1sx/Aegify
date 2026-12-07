@@ -35,17 +35,17 @@ import { WorkspaceBrand } from "@/components/workspace-brand";
 const navSections = [
   { label: "Workspace", items: [
     { href: "/", label: "Overview", icon: LayoutDashboard },
-    { href: "/service-map", label: "Service map", icon: Waypoints },
     { href: "/findings", label: "Findings", icon: AlertTriangle },
+    { href: "/service-map", label: "Service map", icon: Waypoints },
+    { href: "/projects", label: "Projects", icon: FolderKanban },
     { href: "/scans", label: "Scans", icon: ScanSearch },
   ] },
   { label: "Investigation", items: [
-    { href: "/audit", label: "Audit log", icon: ScrollText },
-    { href: "/projects", label: "Projects", icon: FolderKanban },
     { href: "/endpoints", label: "Endpoints", icon: Globe },
     { href: "/api-specs", label: "API specifications", icon: BookOpen },
     { href: "/llm-scan", label: "AI reviews", icon: ClipboardList },
     { href: "/agents", label: "AI agents", icon: Workflow },
+    { href: "/audit", label: "Audit log", icon: ScrollText },
   ] },
   { label: "Configuration", items: [
     { href: "/rules", label: "Rules", icon: SlidersHorizontal },

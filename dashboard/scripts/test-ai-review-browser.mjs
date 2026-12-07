@@ -1584,8 +1584,15 @@ try {
       const leadLink = expandedRecord + " h3 a";
       for (const width of [320, 390, 820, 1440]) {
         await page.setViewport({ width, height: width < 768 ? 844 : 1000 });
+        await page.$eval("#workspace", el => el.scrollTo({ top: 0, behavior: "instant" }));
         assert.equal(await page.$eval(leadLink, (link) => link.getAttribute("href")), "/findings/" + lead.id); checks++;
-        assert.ok(await page.$eval(expandedRecord, (el) => el.getBoundingClientRect().bottom <= globalThis.innerHeight)); checks++;
+        assert.ok(await page.$eval(".overview-totals", el => el.getBoundingClientRect().bottom <= globalThis.innerHeight)); checks++;
+        const mapNode = await page.$("button[aria-pressed=true][aria-controls$='-issues']");
+        if (mapNode) {
+          assert.ok(await mapNode.evaluate(button => button.closest("section").querySelector("h2").getBoundingClientRect().bottom <= globalThis.innerHeight)); checks++;
+          await page.$eval(expandedRecord, el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        }
+        assert.ok(await page.$eval(expandedRecord, el => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= globalThis.innerHeight)); checks++;
         assert.equal(await page.$eval(expandedRecord + " .priority-path code", (node) => node.textContent), examples[0].filePath); checks++;
         assert.ok(await page.$eval("#workspace", (el) => el.scrollWidth <= el.clientWidth)); checks++;
         if (width === 390 && process.env.AEGIFY_UI_ARTIFACTS) await page.screenshot({ path: join(process.env.AEGIFY_UI_ARTIFACTS, "overview-lead-mobile.png") });

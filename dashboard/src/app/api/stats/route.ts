@@ -1,7 +1,8 @@
 import { requireAccess, scanScope, projectScope } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { queueConditions } from "@/lib/finding-view";
+import { ACTIVE_STATUSES, queueConditions } from "@/lib/finding-view";
+import { overviewMap } from "@/lib/overview-map";
 
 export async function GET(request: Request) {
   const access = await requireAccess(request);
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const dayMs = 86_400_000;
   const today = Math.floor(Date.now() / dayMs) * dayMs;
   const dates = Array.from({ length: 7 }, (_, i) => today - (6 - i) * dayMs);
-  const [projects, dailyScans, totalScans, totalFindings, severities, statuses, recentScans, topRules, evidence, priorityQueue, regressions, overdue] =
+  const [projects, dailyScans, totalScans, totalFindings, breakdown, recentScans, topRules, evidence, priorityQueue, regressions, overdue, serviceMap] =
     await Promise.all([
       prisma.project.findMany({ where: projectScope(access), select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
       Promise.all(dates.map(async day => ({
@@ -22,12 +23,7 @@ export async function GET(request: Request) {
       prisma.scan.count({ where: scope }),
       prisma.finding.count({ where: { ...findings, isCurrent: true } }),
       prisma.finding.groupBy({
-        by: ["severity"],
-        where: { ...findings, isCurrent: true },
-        _count: true,
-      }),
-      prisma.finding.groupBy({
-        by: ["status"],
+        by: ["severity", "status"],
         where: { ...findings, isCurrent: true },
         _count: true,
       }),
@@ -49,10 +45,12 @@ export async function GET(request: Request) {
       prisma.finding.findMany({
         where: { ...findings, ...queueConditions("priority") },
         orderBy: [{ severity: "asc" }, { createdAt: "desc" }, { id: "asc" }], take: 8,
-        select: { id: true, ruleId: true, ruleName: true, severity: true, filePath: true, lineStart: true, evidenceState: true, owner: true, baselineState: true, scan: { select: { repository: true, branch: true } } },
+        select: { id: true, ruleId: true, ruleName: true, severity: true, filePath: true, modulePath: true, repositoryId: true,
+          lineStart: true, evidenceState: true, owner: true, baselineState: true, scan: { select: { repository: true, branch: true } } },
       }),
       prisma.finding.count({ where: { ...findings, ...queueConditions("regressed") } }),
       prisma.finding.count({ where: { ...findings, ...queueConditions("overdue") } }),
+      overviewMap(prisma, scope),
     ]);
 
   const severityMap: Record<string, number> = {
@@ -61,18 +59,17 @@ export async function GET(request: Request) {
     medium: 0,
     low: 0,
   };
-  for (const s of severities) {
-    severityMap[s.severity] = s._count;
-  }
-
   const statusMap: Record<string, number> = {};
-  for (const s of statuses) {
-    statusMap[s.status] = s._count;
+  let criticalUnresolved = 0;
+  for (const row of breakdown) {
+    severityMap[row.severity] = (severityMap[row.severity] || 0) + row._count;
+    statusMap[row.status] = (statusMap[row.status] || 0) + row._count;
+    if (row.severity === "critical" && ACTIVE_STATUSES.includes(row.status)) criticalUnresolved += row._count;
   }
 
   return NextResponse.json({
     projects, dailyScans,
-    totalScans,
+    totalScans, criticalUnresolved, serviceMap,
     totalFindings,
     severities: severityMap,
     statuses: statusMap,
