@@ -24,6 +24,7 @@ type View = "source" | "flow" | "remediation";
 
 export function EvidenceWorkbench({ finding, onClose, detailQuery = "" }: { finding: FindingEvidenceView; onClose?: () => void; detailQuery?: string }) {
   const { t } = useI18n();
+  const sourcePath = finding.modulePath || finding.filePath;
   const [tab, setTab] = useState<View>("source");
   const configuration = isConfigurationEvidence(finding.provenance);
   const flow = parseEvidenceSteps(finding.taintFlow);
@@ -78,14 +79,14 @@ export function EvidenceWorkbench({ finding, onClose, detailQuery = "" }: { find
     {onClose && <div className="space-y-3 p-5">
       <div className="flex flex-wrap items-center gap-2"><SeverityBadge severity={finding.severity} /><span className="text-xs text-muted-foreground">{t(EVIDENCE_LABELS[finding.evidenceState] || "Unclassified evidence")}</span></div>
       <h2 className="text-lg font-semibold tracking-tight">{finding.ruleName}</h2>
-      {finding.repositoryId && <p className="break-all font-mono text-xs text-muted-foreground">{finding.repositoryId} · {finding.modulePath || finding.filePath}:{finding.lineStart}</p>}
+      {finding.repositoryId && <p className="break-all font-mono text-xs text-muted-foreground" title={finding.filePath}>{finding.repositoryId} · {sourcePath}:{finding.lineStart}</p>}
       <p className="text-sm leading-6 text-muted-foreground">{finding.message}</p>
       <div className="flex flex-wrap gap-2 text-xs"><Link className="font-mono text-primary" href={`/rules/${encodeURIComponent(finding.ruleId)}`}>{finding.ruleId}</Link><span className="text-muted-foreground">· {finding.owner || t("Unassigned")}</span></div>
     </div>}
     {onClose && <div className="border-y px-4">{tabs}</div>}
     <div id={tabsId + "-panel"} className={onClose ? "space-y-4 p-4" : "space-y-4 py-4"} role="tabpanel" tabIndex={0} aria-labelledby={tabsId + tab}>
       {tab === "source" && (configuration ? <ConfigurationEvidence finding={finding} /> :
-        <CodeHighlight code={finding.codeSnippet} filePath={finding.filePath} lineStart={start} highlightStart={finding.lineStart} highlightEnd={finding.lineEnd} selectedLine={selectedLine} onLineSelect={setSelectedLine} />)}
+        <CodeHighlight code={finding.codeSnippet} filePath={sourcePath} lineStart={start} highlightStart={finding.lineStart} highlightEnd={finding.lineEnd} selectedLine={selectedLine} onLineSelect={setSelectedLine} />)}
       {tab === "source" && !configuration && <FindingRoutes key={finding.id} findingId={finding.id} />}
       {tab === "flow" && <>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

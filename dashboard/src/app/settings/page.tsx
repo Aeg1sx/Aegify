@@ -180,7 +180,7 @@ export default function SettingsPage() {
         <div className="settings-form-title"><h2 className="settings-subheading" id="settings-form-heading">{t(active.heading)}</h2>
           <a href="#saved-heading" className="settings-jump">{section === "security" ? t("Credential storage") : t("Saved connection")} <span aria-hidden>↓</span></a>
         </div>
-        {notice && <p role={notice.ok ? "status" : "alert"} className={"border-b border-border px-5 py-3 text-sm " + (notice.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>{notice.text}</p>}
+        {notice && <p role={notice.ok ? "status" : "alert"} className={"border-b border-border px-5 py-3 text-sm " + (notice.ok ? "text-secondary-foreground" : "text-destructive")}>{notice.text}</p>}
         {section === "security" ? <div className="settings-security space-y-5 py-4">
           <dl className="settings-readiness">{[
             ["Encryption key", security?.encryptionConfigured, "Configured", "Missing"],

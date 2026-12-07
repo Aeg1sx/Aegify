@@ -114,6 +114,6 @@ export default function AgentsPage() {
 }
 
 function RunStatus({ status }: { status: string }) {
-  const style = status === "completed" ? "text-emerald-700 dark:text-emerald-400" : ["awaiting_approval", "awaiting_evidence"].includes(status) ? "text-amber-700 dark:text-amber-300" : ["failed", "partial"].includes(status) ? "text-destructive" : "text-muted-foreground";
+  const style = status === "completed" ? "text-secondary-foreground" : ["awaiting_approval", "awaiting_evidence"].includes(status) ? "text-amber-700 dark:text-amber-300" : ["failed", "partial"].includes(status) ? "text-destructive" : "text-muted-foreground";
   return <span className={"inline-flex items-center gap-1.5 whitespace-nowrap text-xs " + style}><span className="h-1.5 w-1.5 rounded-full bg-current" />{status.replaceAll("_", " ")}</span>;
 }

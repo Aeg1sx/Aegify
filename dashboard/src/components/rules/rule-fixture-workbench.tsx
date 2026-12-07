@@ -13,7 +13,7 @@ interface JobList { project: { name: string; archived: boolean }; jobs: FixtureJ
 const active = (job: FixtureJobView) => ["queued", "running"].includes(job.status);
 const percent = (value: number | null | undefined) => value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 function label(job: FixtureJobView) { return job.status === "completed" ? job.outcome : job.status; }
-function statusClass(status: string) { return status === "passed" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : ["failed", "error"].includes(status) ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"; }
+function statusClass(status: string) { return status === "passed" ? "bg-secondary text-secondary-foreground" : ["failed", "error"].includes(status) ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"; }
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a"); link.href = url; link.download = name; link.click();
