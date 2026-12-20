@@ -52,6 +52,26 @@ outputs:
 runs:
   using: "composite"
   steps:
+    - name: Require a pull request with safe options
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+        AUTHOR: ${{ github.event.pull_request.user.login }}
+        ENABLE_MODEL: ${{ inputs.llm-enabled }}
+        COMMENT: ${{ inputs.post-comment }}
+      run: |
+        if [[ "$EVENT" != pull_request ]]; then
+          echo "This action requires the pull_request event." >&2
+          exit 1
+        fi
+        if [[ "$SOURCE" != "$GITHUB_REPOSITORY" || "$AUTHOR" == 'dependabot[bot]' ]]; then
+          if [[ "$ENABLE_MODEL" != false || "$COMMENT" != false ]]; then
+            echo "Disable the model and PR comments for forks and Dependabot." >&2
+            exit 1
+          fi
+        fi
+
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
@@ -61,8 +81,7 @@ runs:
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         version: "0.13.15"
-        enable-cache: true
-        cache-dependency-glob: scanner/uv.lock
+        enable-cache: false
 
     - name: Install Aegify
       shell: bash
@@ -71,17 +90,19 @@ runs:
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/aegify-action-venv
       run: uv sync --frozen --project "$ACTION_PATH/scanner" --no-dev --no-editable
 
-    - name: Fetch base branch for diff
+    - name: Fetch the event base commit for the diff
       shell: bash
       env:
-        BASE_REF: ${{ github.event.pull_request.base.ref }}
-      run: git fetch --no-tags --depth=1 origin "$BASE_REF"
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+        git cat-file -e "$BASE_SHA^{commit}" || git fetch --no-tags --depth=1 origin "$BASE_SHA"
 
     - name: Run PR scan
       id: scan
       shell: bash
       env:
-        AEGIFY_ANTHROPIC_API_KEY: ${{ inputs.llm-api-key }}
+        AEGIFY_ANTHROPIC_API_KEY: ${{ inputs.llm-enabled == 'true' && inputs.llm-api-key || '' }}
         AEGIFY_LLM__BASE_URL: ${{ inputs.llm-base-url }}
         GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         INPUT_LLM_ENABLED: ${{ inputs.llm-enabled }}
@@ -101,6 +122,13 @@ runs:
           exit 2
         fi
 
+        for output in aegify-results.sarif aegify-pr-comment.md; do
+          if [[ -e "$output" || -L "$output" ]]; then
+            echo "Refusing to overwrite an existing review output" >&2
+            exit 1
+          fi
+        done
+        status=0
         "$UV_PROJECT_ENVIRONMENT/bin/aegify" scan-pr . \
           --severity "$INPUT_SEVERITY" \
           --model "$INPUT_MODEL" \
@@ -108,18 +136,20 @@ runs:
           "$llm_flag" \
           --output-file aegify-results.sarif \
           --comment-file aegify-pr-comment.md \
-          -v
-        findings_count="$(python3 -c 'import json; print(len(json.load(open("aegify-results.sarif", encoding="utf-8")).get("runs", [{}])[0].get("results", [])))')"
+          -v || status=$?
+        if [[ "$status" != 0 && "$status" != 1 ]]; then exit "$status"; fi
+        findings_count="$(python3 -I -c 'import json; print(len(json.load(open("aegify-results.sarif", encoding="utf-8")).get("runs", [{}])[0].get("results", [])))')"
         echo "findings-count=$findings_count" >> "$GITHUB_OUTPUT"
+        exit "$status"
 
     - name: Upload SARIF to GitHub Code Scanning
-      if: inputs.upload-sarif == 'true' && always()
+      if: inputs.upload-sarif == 'true' && !cancelled() && steps.scan.outputs.findings-count != ''
       uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         sarif_file: aegify-results.sarif
 
     - name: Post PR comment
-      if: inputs.post-comment == 'true' && github.event_name == 'pull_request' && always()
+      if: inputs.post-comment == 'true' && github.event_name == 'pull_request' && !cancelled() && steps.scan.outputs.findings-count != ''
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       with:
         script: |
@@ -140,7 +170,7 @@ runs:
           const comments = await github.rest.issues.listComments({
             owner, repo, issue_number, per_page: 100,
           });
-          const existing = comments.data.find(c => c.body.includes(marker));
+          const existing = comments.data.find(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker));
 
           if (existing) {
             await github.rest.issues.updateComment({

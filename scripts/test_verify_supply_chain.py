@@ -1,5 +1,6 @@
 """Guard coordinated updates that previously failed dependency PR CI."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,6 +49,31 @@ class CoordinatedVersions(unittest.TestCase):
         errors = []
         policy.verify_actions(errors)
         self.assertEqual(errors, [])
+
+    def test_inline_action_steps_require_immutable_revisions(self):
+        self.workflow.write_text(
+            f"uses: github/codeql-action/init@{'a' * 40}\n"
+            "- uses: actions/checkout@main\n"
+            "- uses: docker://example:latest\n"
+        )
+        errors = []
+        policy.verify_actions(errors)
+        self.assertEqual(len(errors), 2)
+
+    def test_unexpected_registry_and_invalid_integrity_are_rejected(self):
+        for folder in ("dashboard", "docs"):
+            directory = self.root / folder
+            directory.mkdir()
+            packages = {
+                "": {},
+                "node_modules/bundled": {"inBundle": True},
+                "node_modules/other": {"resolved": "https://example.org/other.tgz"},
+                "node_modules/bad": {"resolved": "https://registry.npmjs.org/bad.tgz", "integrity": "sha512-short"},
+            }
+            (directory / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
+        errors = []
+        self.assertEqual(policy.verify_npm_locks(errors), 2)
+        self.assertEqual(len(errors), 4)
 
     def test_worker_uv_version_is_coordinated_with_scanner(self):
         worker = self.root / "dashboard/Dockerfile.worker"
