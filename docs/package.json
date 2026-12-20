@@ -10,15 +10,18 @@
     "dev": "mint dev"
   },
   "devDependencies": {
-    "mint": "4.3.137",
-    "puppeteer": "25.19.0"
+    "mint": "4.3.166",
+    "puppeteer": "26.1.0"
   },
   "overrides": {
     "express": "4.22.3",
     "qs": "6.17.1",
     "sharp": "0.35.5",
     "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
-    "adm-zip@<=0.6.0": "0.6.1"
+    "adm-zip@<=0.6.0": "0.6.1",
+    "@mintlify/package-builder": {
+      "semver": "7.8.6"
+    }
   },
   "engines": {
     "node": ">=26.7.0 <27",
