@@ -42,6 +42,23 @@ Use **Save decision** to record status and rationale. **Save assignment** record
 
 **Nearby calls** loads the part of the scan graph around the finding. The panel offers a retry if the request fails. **Finding history** shows the baseline change and, for tracked issues, the first and last observation, decision rationale and audit trail. **Scan details** links to the originating scan, detection rule and any recorded CWE. The example follows a directory-check finding across two scans and two triage decisions. [Desktop record](/assets/aegify-finding-details-desktop.png) · [Mobile record](/assets/aegify-finding-details-mobile.png)
 
+## Review code changes
+
+Open **Code review** and paste a unified Git diff or choose **Open file**. Try **Load example** for a two-file review. To compare your branch against its common ancestor with main, run the following command in your repository.
+
+```bash
+git diff --no-color main...HEAD
+```
+
+1. Select **Start review**. Choose a file and use the comment button next to a line. Comments on deletions cite the old line number. Other comments cite the new line number.
+2. Check inline reminders for added debugger statements, focused or skipped tests and merge markers. Choose **Use as comment** to edit a reminder before saving it. Only saved comments appear in exports.
+3. Mark each file reviewed. Resolve or reopen comments as needed. Approval becomes available after you review every file and resolve open comments.
+4. Choose a decision and copy or download the Markdown. The export contains file paths, line references, review status and your feedback. It omits the source diff. Check your own comments for sensitive text before sharing.
+
+For small changes, select **Compare snippets**. From a finding with a saved original and proposed fix, expand **Review this change**. Both views use excerpt-relative line numbers. Reviewing a fix leaves the finding status unchanged.
+
+The review stays in memory in the current tab. Export before navigating away or reloading. The dashboard does not publish a review to a provider or send the diff to a model. A text patch can contain up to 80 files, 6,000 input lines and 512 KiB. Split larger patches and exclude binary files, combined diffs and metadata-only changes.
+
 ## Import a scan
 
 Open **Import scan** and choose a destination project. Choose a `.sarif` or `.json` report, or drop it onto the file field. The import starts as soon as you select the file. Your account needs maintainer or administrator access to the destination.

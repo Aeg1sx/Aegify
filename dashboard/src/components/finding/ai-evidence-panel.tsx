@@ -80,7 +80,7 @@ function CopyBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function AIEvidencePanel({ review, language, original }: { review: AIReviewView; language?: string; original: string }) {
+export function AIEvidencePanel({ review, language, original, filePath }: { review: AIReviewView; filePath: string; language?: string; original: string }) {
   const { t } = useI18n();
   const harnessPlan = Object.keys(review.proof.harnessPlan).length
     ? JSON.stringify(review.proof.harnessPlan, null, 2)
@@ -120,7 +120,7 @@ export function AIEvidencePanel({ review, language, original }: { review: AIRevi
             {review.remediationSteps.map((step, index) => <li key={index}>{step}</li>)}
           </ol>
         )}
-        {review.fixedCode && <RemediationComparison original={original} proposed={review.fixedCode} language={language} />}
+        {review.fixedCode && <RemediationComparison filePath={filePath} original={original} proposed={review.fixedCode} language={language} />}
       </div>
 
       </>}

@@ -1073,6 +1073,7 @@ function FindingDetailRecord({ id }: { id: string }) {
               {llmResult && (
                 <AIEvidencePanel
                   review={llmResult}
+                  filePath={finding.filePath}
                   original={configuration || [finding.filePath, finding.modulePath].some(isWranglerManifest) ? "" : finding.codeSnippet || ""}
                   language={finding.filePath.split(".").pop()}
                 />

@@ -9,6 +9,11 @@ service map to inspect open critical and high findings from the mapped scan.
 The [dashboard walkthrough](../docs/operations/finding-history.mdx#read-the-security-overview)
 follows a finding from its repository to the reported source line.
 
+Use **Code review** at `/code-review` to inspect a unified diff or compare two
+excerpts in the current tab. Reviewers can comment on either side of a change,
+resolve feedback and copy or download the review. [See the walkthrough](../docs/operations/finding-history.mdx#review-code-changes)
+for file limits and how to open a saved fix from a finding.
+
 Each project also has a **Rule lab** for testing one YAML rule against positive,
 negative and multi-file source examples using the real scanner worker. Maintainers
 can edit, queue, cancel, rerun and export inputs for `aegify test-rule` in CI;
@@ -63,6 +68,12 @@ npm run lint
 npm run build
 npm audit --audit-level=high
 ```
+
+For the authenticated code review browser test, build the dashboard, install
+the locked docs dependencies with `npm ci --ignore-scripts` in `docs` and run
+`node scripts/test-code-review-browser.mjs` in `dashboard`. Set `AEGIFY_TEST_BROWSER`
+to a local Chrome executable if Puppeteer's browser is unavailable. The test
+starts a loopback server and creates a disposable database and synthetic users.
 
 The production container runs as a non-root user. Deployment should also keep
 the root filesystem read-only where supported, drop Linux capabilities, set
