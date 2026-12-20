@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST_PIN = re.compile(r"@sha256:[0-9a-f]{64}$")
-USES = re.compile(r"^\s*uses:\s*([^\s#]+)", re.MULTILINE)
+USES = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", re.MULTILINE)
 
 
 def workflow_files() -> list[Path]:
@@ -27,7 +27,12 @@ def verify_actions(errors: list[str]) -> int:
     codeql_revisions: set[str] = set()
     for path in workflow_files():
         for reference in USES.findall(path.read_text(encoding="utf-8")):
-            if reference.startswith("./") or reference.startswith("docker://"):
+            if reference.startswith("./"):
+                continue
+            if reference.startswith("docker://"):
+                if not DIGEST_PIN.search(reference):
+                    errors.append(f"{path.relative_to(ROOT)}: Docker action must use a digest")
+                checked += 1
                 continue
             checked += 1
             if "@" not in reference:
@@ -112,12 +117,15 @@ def verify_npm_locks(errors: list[str]) -> int:
             errors.append(f"{path.relative_to(ROOT)}: package-lock must use lockfileVersion 3")
         for name, package in lock.get("packages", {}).items():
             resolved = package.get("resolved", "")
+            if not name or (package.get("inBundle") is True and not resolved):
+                continue
             if not resolved.startswith("https://registry.npmjs.org/"):
+                errors.append(f"{path.relative_to(ROOT)}: unexpected npm source for {name}")
                 continue
             checked += 1
-            if not package.get("integrity", "").startswith("sha512-"):
+            if not re.fullmatch(r"sha512-[A-Za-z0-9+/]{86}==", package.get("integrity", "")):
                 errors.append(
-                    f"{path.relative_to(ROOT)}: node_modules/{name} lacks SHA-512 integrity"
+                    f"{path.relative_to(ROOT)}: {name} lacks SHA-512 integrity"
                 )
     return checked
 

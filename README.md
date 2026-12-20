@@ -211,10 +211,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # Replace with the reviewed full commit SHA for your selected release.
       - uses: Aeg1sx/Aegify@FULL_40_CHARACTER_COMMIT_SHA

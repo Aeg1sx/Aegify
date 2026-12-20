@@ -78,3 +78,25 @@ CODEOWNERS review and required CI apply to security-sensitive paths. Never add
 live `.env` files, Vault tokens, customer fixtures, local databases, generated
 SARIF, or build caches. See [secrets management](docs/operations/secrets-management.mdx) and
 [governance](GOVERNANCE.md).
+
+## CI trust boundaries
+
+Use `pull_request` with a read-only token for contribution tests. The repository
+requires approval for each external contributor's fork runs. Before approving,
+check the workflow diff, test commands, package scripts and Docker build inputs.
+Keep hosted runners disposable. Use generated test credentials, fresh databases
+and loopback services for HTTP and browser tests. Keep deployment credentials,
+persistent runners, cloud identity and shared caches out of these jobs.
+
+Run `cd dashboard && node --test scripts/workflow-policy.test.mjs` after
+changing workflows. The policy checks parsed YAML, including the read-only
+caller of the CodeQL and self-scan jobs. Only protected main runs can request
+publication permissions. The release workflow builds on a read-only runner.
+A separate runner downloads the same run's artifact by ID and publishes it
+without checking out or running project code.
+
+When reviewing a Dependabot uv image update, verify the upstream tag and image
+digest in `scanner/Dockerfile`, run `python scripts/sync_uv.py`, then run
+`python scripts/verify_supply_chain.py`. Check the combined diff and require
+the container job to pass. Keep the seven-day dependency cooldown, action SHA
+pinning and CODEOWNERS checks enabled. Review and merge the exact tested commit.
