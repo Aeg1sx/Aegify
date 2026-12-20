@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "mint": "4.3.137",
-    "puppeteer": "25.19.0"
+    "puppeteer": "26.1.0"
   },
   "overrides": {
     "express": "4.22.3",
