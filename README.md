@@ -53,6 +53,7 @@ In this development dashboard with synthetic scan data, **188 unresolved finding
 | **Scan code and inspect evidence** | Eight-language AST parsing, bounded interprocedural taint, call graphs, source locations, analysis gaps, JSON and SARIF output |
 | **Audit Cloudflare configuration** | Compare a Worker Preview with its deployment's KV, D1, R2 and Queue bindings. Review plaintext variables, Worker version URLs and shared remote development storage. Each finding cites its manifest lines. [Wrangler audit](docs/analysis/cloudflare-configuration.mdx) |
 | **Understand larger applications** | Repository-qualified identity, multi-repository workspaces, SCIP import, JVM classpath/bytecode evidence, Spring models, endpoint and frontend/Gateway correlation |
+| **Review a change** | Open a Git diff or compare two excerpts in the dashboard, add line comments, track reviewed files and export Markdown locally. [Code review](docs/operations/finding-history.mdx#review-code-changes) |
 | **Review findings with AI** | Optional API, Codex and Claude Code adapters; six-role CLI pipeline; bounded source list/search/read tools with citations and retained evidence |
 | **Work as a team** | Project roles, expiring project CI tokens, source scan and AI review queues, cancellation/recovery, finding history, assignment, due dates, tags and audit events |
 | **Develop rules** | YAML rule audit, project Rule lab, positive/negative fixtures, real scanner previews and exports reproducible in the CLI |

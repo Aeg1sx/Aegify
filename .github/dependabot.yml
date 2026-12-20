@@ -27,8 +27,10 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      npm-minor-patch:
-        update-types: [minor, patch]
+      npm-patch:
+        update-types: [patch]
+      npm-minor:
+        update-types: [minor]
 
   - package-ecosystem: npm
     directory: /docs
@@ -42,8 +44,10 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      docs-minor-patch:
-        update-types: [minor, patch]
+      docs-patch:
+        update-types: [patch]
+      docs-minor:
+        update-types: [minor]
 
   - package-ecosystem: github-actions
     directory: /

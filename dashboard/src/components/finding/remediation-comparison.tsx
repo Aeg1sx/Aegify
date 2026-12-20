@@ -3,6 +3,8 @@
 import { useI18n } from "@/components/locale-provider";
 import { useMemo, useState } from "react";
 import { GitCompareArrows } from "lucide-react";
+import { ReviewWorkspace } from "@/components/code-review/review-workspace";
+import { excerptFromRows } from "@/lib/code-review";
 import { CodeHighlight } from "@/components/code-highlight";
 import { remediationDiff } from "@/lib/remediation-diff";
 import styles from "./remediation-comparison.module.css";
@@ -11,7 +13,8 @@ const views = ["Changes", "Original", "Proposed"] as const;
 const lineLabels = { add: "Added", remove: "Removed", context: "Unchanged" };
 const lineMarkers = { add: "+", remove: "−", context: " " };
 
-export function RemediationComparison({ original, proposed, language }: {
+export function RemediationComparison({ original, proposed, language, filePath }: {
+  filePath: string;
   original: string; proposed: string; language?: string;
 }) {
   const { t } = useI18n();
@@ -21,6 +24,13 @@ export function RemediationComparison({ original, proposed, language }: {
   const available = views.filter((item) => item === "Proposed" || (item === "Changes" ? rows : original));
   const additions = rows?.filter(row => row.kind === "add").length ?? 0;
   const removals = rows?.filter(row => row.kind === "remove").length ?? 0;
+
+  const [reviewing, setReviewing] = useState(false);
+  const input = useMemo(() => {
+    if (!rows || !(additions || removals)) return null;
+    try { return excerptFromRows(filePath, rows); }
+    catch { return null; }
+  }, [filePath, rows, additions, removals]);
 
   return <section className={styles.comparison} aria-label={t("Suggested code change")}>
     <header className={styles.head}><h5><GitCompareArrows aria-hidden />{t("Suggested code change")}</h5>
@@ -46,5 +56,9 @@ export function RemediationComparison({ original, proposed, language }: {
     </div> : <p className={styles.message}>{t("The proposed excerpt matches the original.")}</p>
       : <><CodeHighlight code={view === "Original" ? original : proposed} language={language} lineStart={null} label={t(view === "Original" ? "Original excerpt" : "Proposed excerpt")} />
         {original && !rows && <p className={styles.message}>{t("Large excerpts are available in the Original and Proposed views.")}</p>}</>}
+    {input && <details className="mt-3" onToggle={e => { if (e.currentTarget.open) setReviewing(true); }}>
+      <summary className="cursor-pointer py-2 text-sm font-medium text-primary">{t("Review this change")}</summary>
+      {reviewing && <ReviewWorkspace key={JSON.stringify([filePath, original, proposed])} files={[input]} />}
+    </details>}
   </section>;
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Menu,
+  GitPullRequest,
   PanelLeftClose,
   PanelLeftOpen,
   Waypoints,
@@ -35,6 +36,7 @@ import { WorkspaceBrand } from "@/components/workspace-brand";
 const navSections = [
   { label: "Workspace", items: [
     { href: "/", label: "Overview", icon: LayoutDashboard },
+    { href: "/code-review", label: "Code review", icon: GitPullRequest },
     { href: "/findings", label: "Findings", icon: AlertTriangle },
     { href: "/service-map", label: "Service map", icon: Waypoints },
     { href: "/projects", label: "Projects", icon: FolderKanban },
