@@ -10,7 +10,7 @@
     "dev": "mint dev"
   },
   "devDependencies": {
-    "mint": "4.3.137",
+    "mint": "4.3.166",
     "puppeteer": "25.19.0"
   },
   "overrides": {
